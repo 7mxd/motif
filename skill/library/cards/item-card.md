@@ -9,7 +9,7 @@ What sits on it:
 - **The drawn thumbnail**, vector and drawn from the item's own data: dunes for a desert trip, a harbour for a coast walk, a ridge for a mountain trail (its outline from the trail's own height profile), the plant's pot with its leaves. Never one placeholder shape repeated down the list.
 - **A small map** for anything people travel to or along (a trail, a route, a ride, a trip): the route as a line from a start dot to an end dot, in a corner of the picture or beside it, so the card shows what it looks like and where it goes.
 - **The name** in `heading`, on one line.
-- **The facts people decide by**, each once: in a row of figures each led by a small icon ("5.2 km · 1 h 40 · 320 m climb"), or in labelled rows ("Surface · Gravel"). More facts in order read as care; the same facts in one dense line read as clutter.
+- **The facts people decide by**, each once: in a row of figures each led by a small icon ("5.2 km · 1 h 40 · 320 m climb"), or in labelled rows ("Surface · Gravel"). A fact given with its own label ("Hosted by: …") keeps that label in words; the icon leads it and never replaces it. More facts in order read as care; the same facts in one dense line read as clutter.
 - **A status badge** when something affects the decision ("Closed", "Partly closed", "Full"), and kind tags ("Easy", "Pram-friendly") in their own marks and words.
 
 ## Fits

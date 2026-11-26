@@ -1075,3 +1075,111 @@ describe("a short welcome's order: its points come before the action (2.0 evals,
     expect(hits).toEqual([]);
   });
 });
+
+describe("a light brand's page, the drawing's floor, the language switch's label and given labels (2.0 evals, decision 0022)", () => {
+  const character = read("knowledge/character.md");
+  const hero = read("library/screens/landing-hero.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const files = (dir: string): string[] => readdirSync(join(SKILL, dir), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(`${dir}/${e.name}`) : e.name.endsWith(".md") ? [`${dir}/${e.name}`] : []);
+  const verify = (f: string) => {
+    const text = read(f);
+    return text.slice(text.indexOf(f.endsWith("init.md") ? "\n## 7. Verify" : "\n## 6. Verify"));
+  };
+
+  test("a button of the brand's own light hue sits on a light page: the hue keeps to a band that ends above the points and the button", () => {
+    const brand = line(character, "- `brand`: the brand's own colour");
+    expect(outOfOrder(brand, [
+      "the ground right behind them is `surface`", "on a page that is itself light", "keeps to a band or panel that holds the drawing",
+      "ends above the points and the button", "the button sits straight on the light page",
+      "blends into its own hue", "a `surface` card set into a yellow page", "one more patch of the page's colour", "reads flat",
+    ])).toBeNull();
+    expect(missingFrom(line(character, "On a `brand` band, the main button is drawn in `on-brand`"), ["puts no button on its band", "the band ends above the action"])).toEqual([]);
+    expect(missingFrom(line(character, "A quiet brief still gets its one moment"), ["A light brand", "loud on a light page", "never the whole page"])).toEqual([]);
+    expect(missingFrom(line(character, "**A button stands clear of its ground.**"), ["A `surface` card set into a page of the button's own hue is not that ground", "the page itself turns light"])).toEqual([]);
+  });
+
+  test("the short welcome says where its band ends, and the landing hero says the same", () => {
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(outOfOrder(pitch, [
+      "A `brand` band behind a short welcome", "holds the whole group", "the `on-brand` button", "or ends above the points",
+      "a light brand's always ends there", "sit on the light page",
+    ])).toBeNull();
+    const band = line(hero, "On a `brand` band the main button is `on-brand`");
+    expect(outOfOrder(band, [
+      "A brand whose buttons are its own light hue", "keeps the page light", "ends above the points and the action",
+      "the button sits straight on the page", "never on a `surface` card set into a page of its own hue",
+    ])).toBeNull();
+  });
+
+  test("no file still offers a `surface` card or a `surface` band as the yellow button's way out", () => {
+    const hits: string[] = [];
+    for (const f of ["SKILL.md", ...["knowledge", "library", "modes", "adapters", "contract"].flatMap(files)]) {
+      const text = read(f);
+      for (const old of ["or the button sits on a `surface` card", "the hero's band turns `surface`"]) {
+        if (text.includes(old)) hits.push(`${f}: ${old}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  test("a small drawing is short, not narrow: a framed scene keeps the text's width and no drawing above a headline is icon-sized", () => {
+    const illustration = character.slice(character.indexOf("\n## Illustration\n"), character.indexOf("\n## Details that read as care\n"));
+    const small = line(illustration, "Small means short, not narrow.");
+    expect(outOfOrder(small, [
+      "the quarter is the drawing's height", "A scene in a frame with straight sides", "keeps the full width of the text under it", "gets shorter",
+      "a framed picture narrower than its text", "A drawing on a circle or a soft blob may be narrower", "at least a third of the screen's width",
+      "an icon's size", "a stray sticker", "beside the headline",
+    ])).toBeNull();
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(outOfOrder(pitch, ["the points don't move under the button", "shrinks no further than", "(#illustration)", "only while the button needs the room", "gives it back to the drawing"])).toBeNull();
+    expect(missingFrom(line(character, "**Phone welcome on the web:**"), ["the first thing to shrink", "shorter rather than narrower", "stays larger than an icon"])).toEqual([]);
+    expect(missingFrom(line(hero, "**Phone on the web:**"), [
+      "The quarter is the drawing's height", "a framed scene keeps the text's width", "at least a third of the screen's width", "while room is left at the page's foot",
+    ])).toEqual([]);
+  });
+
+  test("the language switch's name is easy to read, larger in Arabic script, in a pill that fits it", () => {
+    const lang = line(character, "**Bilingual apps show their language switch**");
+    expect(outOfOrder(lang, [
+      "at least 32 points tall", "at `label` size", "easy to read at a glance", "a medium or heavier weight", "a name in Arabic script one step larger (`body` size)",
+      "The pill fits its label", "a tiny word in a wide oval",
+    ])).toBeNull();
+  });
+
+  test("a given label stays in words: an icon may lead it, never replace it", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const given = line(read(f), "When the developer says what a screen shows");
+      const missing = missingFrom(given, ["A given line that opens with its own label", "keeps that label in words", "an icon may lead the line, never stand in for the label"]);
+      expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
+    }
+    expect(missingFrom(line(read("library/cards/item-card.md"), "**The facts people decide by**"), ["given with its own label", "keeps that label in words"])).toEqual([]);
+    expect(missingFrom(line(character, "A card carries what people decide by"), ["given with its own label", "keeps that label in words"])).toEqual([]);
+  });
+
+  test("the look-pass asks about the light page, the drawing that is too small, the language name and given labels, in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = verify(f);
+      const checks: [string, string[]][] = [
+        ["**A button on its ground.**", ["A light fill on a pale tint of its own hue blends in", "on a card set into a page of that hue", "the page turns light"]],
+        ["**The first screen.**", ["Is any band of the screen empty?", "smaller than it need be", "icon-sized above the headline", "a framed picture narrower than the text under it"]],
+        ["**Small labels.**", ["at least `label` size", "as easy to read as the app's name beside it", "in a pill that fits it"]],
+        ["**Given content.**", ["Take it off.", "every label the developer gave", "did an icon take its place"]],
+      ];
+      for (const [marker, parts] of checks) {
+        const missing = missingFrom(line(text, marker), parts);
+        expect(`${f} ${marker}: ${missing.join(" | ")}`).toBe(`${f} ${marker}: `);
+      }
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [
+      line(character, "Small means short, not narrow."), line(character, "**Bilingual apps show their language switch**"),
+      line(character, "- `brand`: the brand's own colour"), line(hero, "On a `brand` band the main button is `on-brand`"),
+      ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "When the developer says what a screen shows")),
+    ].join("\n");
+    for (const name of ["Darb", "Nuzha", "Stride", "Sanad", "Meet at", "running club"]) expect(added).not.toContain(name);
+  });
+});
