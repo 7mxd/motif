@@ -6,7 +6,7 @@ The first screen of a native phone app, and the few steps after it, up to the fi
 
 ## Fits
 
-Native phone apps on Flutter, Compose, React Native and SwiftUI, for every brief. On the web the welcome is the [landing hero](landing-hero.md) at phone width (its actions straight under the line, never pinned a screen away) and on a desktop a real desktop layout with the drawing beside the headline; web onboarding is usually no carousel at all, but a short sign-up and an in-app checklist ("3 of 5 done") on the home screen.
+Native phone apps on Flutter, Compose, React Native and SwiftUI, for every brief. On the web the welcome is the [landing hero](landing-hero.md) at phone width (its actions on the first screen, straight under the line or, on a short welcome, straight under its points; never pinned a screen away) and on a desktop a real desktop layout with the drawing beside the headline; web onboarding is usually no carousel at all, but a short sign-up and an in-app checklist ("3 of 5 done") on the home screen.
 
 **The one screen, top to bottom:**
 

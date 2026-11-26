@@ -985,9 +985,91 @@ describe("ordered lists, statuses in colour, welcome points as one block and moo
         ...missingFrom(read("knowledge/ux-patterns/lists-feeds.md"), ["each status is in its colour", "is one column at every width"]),
         ...missingFrom(line(verify, "**Item states.**"), ["or is it plain text", "a blank gap"]),
         ...missingFrom(line(verify, "**Beside the list.**"), ["read straight down one column", "zigzag across a grid"]),
-        ...missingFrom(line(verify, "**The first screen.**"), ["one card or block right under the actions", "loose rows"]),
+        // Decision 0021 turned the short welcome's order round, so the block now sits between the line and the button.
+        ...missingFrom(line(verify, "**The first screen.**"), ["one card or block between the line and the button", "loose rows"]),
       ];
       expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
     }
+  });
+});
+
+// Fourth round (decision 0021). The first run with the owner's votes on the shared-content pairs: the AI judges passed
+// and the owner did not, on the first screens. In ten of the sixteen welcome pairs the two sides ran in different
+// orders, and the side with its points before the button won eight of them (five briefs on a phone, three on a
+// desktop); in the six pairs with the same order on both sides the result was even. Motif's points sat after the
+// sign-in line, as a card alone at the page's foot or as small light text under a hairline. 0020 named the order as
+// the next thing to try. A page with more to tell after its hero keeps its action straight under the line.
+describe("a short welcome's order: its points come before the action (2.0 evals, decision 0021)", () => {
+  const character = read("knowledge/character.md");
+  const hero = read("library/screens/landing-hero.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const files = (dir: string): string[] => readdirSync(join(SKILL, dir), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(`${dir}/${e.name}`) : e.name.endsWith(".md") ? [`${dir}/${e.name}`] : []);
+
+  test("the short welcome reads headline, line, points, then the action and the sign-in line closing the group", () => {
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(outOfOrder(pitch, [
+      "A short welcome", "the headline, its line, the points, then the main action", "closing the group", "nothing after them",
+      "On a desktop", "between the line and the action", "On a phone", "one section's gap under the line",
+    ])).toBeNull();
+    expect(missingFrom(pitch, ["the reasons", "the ask", "a card of points alone at the page's foot"])).toEqual([]);
+    for (const old of ["the points come straight after the actions", "sit under the action in the headline's own column", "sit close under the actions", "under the sign-in line."]) {
+      expect(pitch).not.toContain(old);
+    }
+  });
+
+  test("the phone recipe and the landing hero say the same order, and a longer page keeps its action under the line", () => {
+    const phone = line(character, "**Phone welcome on the web:**");
+    expect(outOfOrder(phone, ["then the main action straight under that line", "then the next-up card", "A short welcome with only its points", "the points follow the line", "close the page"])).toBeNull();
+    expect(phone).not.toContain("the rows follow the actions");
+    const heroPhone = line(hero, "**Phone on the web:**");
+    expect(outOfOrder(heroPhone, ["then the main action straight under that line", "then the next-up card", "A page with only those rows", "the headline, the line, the rows, then the main action", "closing the page"])).toBeNull();
+    expect(heroPhone).not.toContain("straight after the actions");
+    const heroDesktop = line(hero, "**Desktop: a real desktop layout.**");
+    expect(missingFrom(heroDesktop, ["between the line and the action", "close the column", "points left under the sign-in link"])).toEqual([]);
+    expect(heroDesktop).not.toContain("the points sit under the action");
+    expect(missingFrom(line(character, "**The first screen is the whole pitch:**"), ["A page with more to tell after its hero", "keeps its main action straight under the line"])).toEqual([]);
+    expect(read("library/screens/welcome.md")).toContain("straight under its points");
+    const follows = line(character, "**How much follows depends on the product.**");
+    expect(follows).toContain("three short benefits and the main action");
+    expect(follows).not.toContain("the main action and three short benefits");
+  });
+
+  test("the points read as part of the pitch: body size in a heavier weight, never fine print", () => {
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(missingFrom(pitch, ["`body` size in a heavier weight", "`text-primary`", "read as fine print"])).toEqual([]);
+    expect(missingFrom(line(hero, "**Desktop: a real desktop layout.**"), ["`body` size in a heavier weight"])).toEqual([]);
+    expect(missingFrom(line(hero, "**Phone on the web:**"), ["`body` size in a heavier weight"])).toEqual([]);
+  });
+
+  test("the main button stays on the first screen: the drawing and the rows give, the order doesn't", () => {
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(outOfOrder(pitch, ["the main button stays in the first screen", "the drawing shrinks first", "each row tightens to one line", "the points don't move under the button"])).toBeNull();
+    expect(line(hero, "**Phone on the web:**")).toContain("the whole main button stays on the first screen");
+  });
+
+  test("the look-pass asks for that order in init and feature, and keeps its question about the button in view", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = read(f);
+      const first = line(text.slice(text.indexOf(f.endsWith("init.md") ? "\n## 7. Verify" : "\n## 6. Verify")), "**The first screen.**");
+      const missing = missingFrom(first, [
+        "the whole main button in view without scrolling", "do its points come before the main button", "closing the group",
+        "left after the sign-in line", "a card alone at the page's foot", "or as fine print",
+      ]);
+      expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
+      expect(first).not.toContain("right under the actions");
+    }
+  });
+
+  test("no file still asks for the points after the actions", () => {
+    const hits: string[] = [];
+    for (const f of ["SKILL.md", ...["knowledge", "library", "modes", "adapters", "contract"].flatMap(files)]) {
+      const text = read(f);
+      for (const old of ["points sit under the action", "points come straight after the actions", "rows follow the actions", "straight after the actions", "right under the actions", "close under the actions"]) {
+        if (text.includes(old)) hits.push(`${f}: ${old}`);
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });
