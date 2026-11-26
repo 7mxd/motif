@@ -1045,7 +1045,9 @@ describe("a short welcome's order: its points come before the action (2.0 evals,
 
   test("the main button stays on the first screen: the drawing and the rows give, the order doesn't", () => {
     const pitch = line(character, "**The first screen is the whole pitch:**");
-    expect(outOfOrder(pitch, ["the main button stays in the first screen", "the drawing shrinks first", "each row tightens to one line", "the points don't move under the button"])).toBeNull();
+    expect(outOfOrder(pitch, ["the main button stays in the first screen", "the drawing shrinks first", "the rows' padding and the gaps tighten", "the given words stay whole and at their size", "a small one beside the headline", "the points don't move under the button"])).toBeNull();
+    // The points are given content: getting a row onto one line would mean smaller text or other words.
+    expect(pitch).not.toContain("tightens to one line");
     expect(line(hero, "**Phone on the web:**")).toContain("the whole main button stays on the first screen");
   });
 
