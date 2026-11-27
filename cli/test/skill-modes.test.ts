@@ -1282,9 +1282,9 @@ describe("an off item's readable name, a keep that stays an icon, a short card a
     const ladder = line(character, "**Repeated actions keep their place and shape; their weight says what they do.**");
     expect(outOfOrder(ladder, [
       "A per-row extra (keep, bookmark, share) stays an icon button", "Keeping an item for later is never the step forward the list is for",
-      "even when it is the row's only action", "the card itself opens the item", "never a filled or full-width button repeated down the list",
+      "the card itself opens the item", "never a filled button repeated down the list",
     ])).toBeNull();
-    expect(line(character, "**Facts people compare are figures.**")).toContain("is an icon button, not a full button repeated down the list, even when it is the card's only action");
+    expect(ladder).not.toContain("the keep stays an icon button, never a filled or full-width button");
   });
 
   test("an ordinary status is a badge on the name's line and the distance sits among the figures, so the card stays short", () => {
@@ -1312,7 +1312,7 @@ describe("an off item's readable name, a keep that stays an icon, a short card a
       const text = verify(f);
       const checks: [string, string[]][] = [
         ["**Item states.**", ["Is an off item's name still easy to read, never struck through?", "an ordinary status take a tinted bar on a line of its own", "stretch a banner across each card instead of a square at the row's start"]],
-        ["**Action weight.**", ["even when it is the row's only action", "keeping an item for later drawn as a filled or full-width button fails"]],
+        ["**Action weight.**", ["keeping an item for later drawn as a filled button fails"]],
         ["**The first screen.**", ["a round piece (a sun, a head) cut flat by the drawing's edge", "a person drawn with thin stick limbs"]],
       ];
       for (const [marker, parts] of checks) {
@@ -1330,5 +1330,57 @@ describe("an off item's readable name, a keep that stays an icon, a short card a
       ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(verify(f), "**Item states.**"), line(verify(f), "**Action weight.**"), line(verify(f), "**The first screen.**")]),
     ].join("\n");
     for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Remind me", "reopens", "Oasis", "Hafeef", "Hafeet", "Jahili", "Mubazzarah", "Al Ain", "flood"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("every card's one action keeps one place and shape, and a badge never wraps the name (2.0 evals, decision 0025)", () => {
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8");
+  const character = read("knowledge/character.md");
+  const itemCard = read("library/cards/item-card.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const LADDER = "**Repeated actions keep their place and shape; their weight says what they do.**";
+  const FIGURES = "**Facts people compare are figures.**";
+
+  test("a keep that is the card's only action takes the one action shape every card shares, at the outlined step", () => {
+    expect(outOfOrder(line(character, LADDER), [
+      "Beside another action the keep stays an icon button", "as the card's only action it takes the place and shape every card's action shares",
+      "at the outlined step", "never a bare text link on one card and a button on the next",
+    ])).toBeNull();
+    expect(outOfOrder(line(character, FIGURES), [
+      "A per-row extra (Save) beside another action is an icon button", "as the card's only action it is an outlined button in the same place and shape as every other card's action",
+    ])).toBeNull();
+    expect(line(character, FIGURES)).not.toContain("even when it is the card's only action");
+  });
+
+  test("a status badge goes under the name rather than push it onto two lines", () => {
+    expect(line(character, FIGURES)).toContain("or on the line under it when the two don't fit, never pushing the name onto two lines");
+    expect(line(itemCard, "- **Phone list:**")).toContain("the badge goes on the line under the name rather than push the name onto two lines");
+  });
+
+  test("a phone card ends with its one action in the same place and shape whatever the item's state", () => {
+    expect(outOfOrder(line(itemCard, "- **Phone list:**"), [
+      "The card's one action ends it", "in the same place and shape on every card, whatever the item's state", "only its fill and words change",
+    ])).toBeNull();
+  });
+
+  test("the look-pass asks for both in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = read(f);
+      const checks: [string, string[]][] = [
+        ["**Action weight.**", ["does a keep that is the card's only action share every card's action place and shape", "a bare text link on one card and a button on the next fails"]],
+        ["**Item states.**", ["Does a status badge push an item's name onto two lines?"]],
+      ];
+      for (const [marker, parts] of checks) {
+        const missing = missingFrom(line(text, marker), parts);
+        expect(`${f} ${marker}: ${missing.join(" | ")}`).toBe(`${f} ${marker}: `);
+      }
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(character, LADDER), line(character, FIGURES), line(itemCard, "- **Phone list:**"),
+      ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(read(f), "**Action weight.**"), line(read(f), "**Item states.**")])].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Remind me", "reopens", "Oasis", "Hafeet", "Jahili", "Mubazzarah", "Al Ain", "flood"]) expect(added).not.toContain(name);
   });
 });
