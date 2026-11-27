@@ -1183,3 +1183,73 @@ describe("a light brand's page, the drawing's floor, the language switch's label
     for (const name of ["Darb", "Nuzha", "Stride", "Sanad", "Meet at", "running club"]) expect(added).not.toContain(name);
   });
 });
+
+describe("a dated item's calendar tile, a scene that fills its panel and a desktop button sized to its label (2.0 evals, decision 0023)", () => {
+  const character = read("knowledge/character.md");
+  const hero = read("library/screens/landing-hero.md");
+  const itemCard = read("library/cards/item-card.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const verify = (f: string) => {
+    const text = read(f);
+    return text.slice(text.indexOf(f.endsWith("init.md") ? "\n## 7. Verify" : "\n## 6. Verify"));
+  };
+
+  test("an item that happens at a time leads with its calendar tile, never a drawing in its place", () => {
+    const dial = line(character, "For playful, friendly or energetic briefs the dial reaches these screens too");
+    expect(dial).not.toContain("a run's route line");
+    expect(outOfOrder(dial, ["an item that happens at a time", "leads with its calendar tile", "(#working-screens)", "a drawing never takes the tile's place"])).toBeNull();
+    expect(line(itemCard, "One item in a list people choose from")).not.toContain("a run)");
+    expect(missingFrom(line(itemCard, "**An item that happens at a time**"), [
+      "is a schedule card", "the calendar tile leads in place of the thumbnail", "(../../knowledge/character.md#working-screens)",
+    ])).toEqual([]);
+  });
+
+  test("a schedule card's status sits by its title and the people coming share the action's line", () => {
+    const schedule = line(character, "**A schedule reads by day and time.**");
+    expect(outOfOrder(schedule, [
+      "the date and time in a calendar tile at the start", "its status as a soft badge on the title's line or straight under it", "never in the card's footer",
+      "the people coming (a few small avatars and the count) share the card's last line with the action",
+    ])).toBeNull();
+  });
+
+  test("a scene on a band or panel fills it or stands free on it, never a cut-out rectangle", () => {
+    const small = line(character, "Small means short, not narrow.");
+    expect(outOfOrder(small, [
+      "A scene on a band or panel", "runs its ground to the panel's edges", "stands free on it", "a cut-out rectangle of landscape", "a picture pasted in",
+    ])).toBeNull();
+    expect(missingFrom(line(hero, "**Desktop: a real desktop layout.**"), [
+      "On a panel of its own, the panel is its frame", "never a cut-out rectangle set inside it",
+    ])).toEqual([]);
+  });
+
+  test("on a desktop the hero's main button is as wide as its label, with the sign-in line beside it", () => {
+    expect(outOfOrder(line(hero, "**Desktop: a real desktop layout.**"), [
+      "the action and the sign-in line close the column", "the main button as wide as its label with wide padding", "not stretched across the column",
+      "the sign-in line beside it",
+    ])).toBeNull();
+  });
+
+  test("the look-pass asks about a cut-out scene, a stretched desktop button and a schedule card's layout, in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = verify(f);
+      const checks: [string, string[]][] = [
+        ["**The first screen.**", ["a cut-out rectangle of landscape inside its band or panel", "a desktop main button stretched across its column"]],
+        ["**Item states.**", ["does each card lead with its calendar tile", "its status by the title"]],
+      ];
+      for (const [marker, parts] of checks) {
+        const missing = missingFrom(line(text, marker), parts);
+        expect(`${f} ${marker}: ${missing.join(" | ")}`).toBe(`${f} ${marker}: `);
+      }
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [
+      line(character, "For playful, friendly or energetic briefs the dial reaches these screens too"), line(character, "**A schedule reads by day and time.**"),
+      line(character, "Small means short, not narrow."), line(hero, "**Desktop: a real desktop layout.**"), line(itemCard, "**An item that happens at a time**"),
+      ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(verify(f), "**The first screen.**"), line(verify(f), "**Item states.**")]),
+    ].join("\n");
+    for (const name of ["Darb", "Nuzha", "Stride", "Sanad", "Bloom", "Meet at", "running club", "Join the club", "You're going", "meetups"]) expect(added).not.toContain(name);
+  });
+});
