@@ -825,7 +825,7 @@ describe("list screens: item states, card text, the header and given content (2.
     expect(missingFrom(rule, [
       "at a squint", "The person's own item", "a `brand-soft` ground", "a 2 px edge in `brand`",
       "in a theme without the brand roles", "a tint of its own hue", "the ground stays `surface`",
-      "An item that is off", "struck through in `text-secondary`", "no button",
+      "An item that is off", "its title in `text-secondary` and never struck through", "no button",
       "is too little to see", "the same spot on every card", "not on its picture",
     ])).toEqual([]);
     const kinds = line(character, "**Kinds of content:**");
@@ -1251,5 +1251,84 @@ describe("a dated item's calendar tile, a scene that fills its panel and a deskt
       ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(verify(f), "**The first screen.**"), line(verify(f), "**Item states.**")]),
     ].join("\n");
     for (const name of ["Darb", "Nuzha", "Stride", "Sanad", "Bloom", "Meet at", "running club", "Join the club", "You're going", "meetups"]) expect(added).not.toContain(name);
+  });
+});
+
+// Targeted run 20261127-073602 (commit dd490b5): a trail list lost both sizes to the AI judges (all four judgements). They
+// named the closed item's struck-through name as hard to read, a filled Save repeated on every card, and tall cards: a
+// one-word status on a bar of its own, the distance on its own line, and on a desktop a banner stretched across a single
+// wide column. The baseline's plain rows put the status and action at the row's end. Decision 0024 replaces 0019's
+// struck-through title.
+describe("an off item's readable name, a keep that stays an icon, a short card and desktop rows (2.0 evals, decision 0024)", () => {
+  const character = read("knowledge/character.md");
+  const itemCard = read("library/cards/item-card.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const verify = (f: string) => {
+    const text = read(f);
+    return text.slice(text.indexOf(f.endsWith("init.md") ? "\n## 7. Verify" : "\n## 6. Verify"));
+  };
+
+  test("an item that is off keeps its name readable, never struck through, in character and the item card", () => {
+    const state = line(character, "**An item's state shows on its whole card.**");
+    expect(outOfOrder(state, ["An item that is off", "its title in `text-secondary` and never struck through", "hard to read", "its tile or picture greyed", "no button"])).toBeNull();
+    expect(state).not.toContain("struck through in `text-secondary`");
+    const closed = line(itemCard, "- **Closed or off:**");
+    expect(closed).toContain("its title in `text-secondary` and never struck through");
+    expect(closed).not.toContain("struck through in `text-secondary`");
+  });
+
+  test("keeping an item for later is never the list's step forward, even as a row's only action", () => {
+    const ladder = line(character, "**Repeated actions keep their place and shape; their weight says what they do.**");
+    expect(outOfOrder(ladder, [
+      "A per-row extra (keep, bookmark, share) stays an icon button", "Keeping an item for later is never the step forward the list is for",
+      "even when it is the row's only action", "the card itself opens the item", "never a filled or full-width button repeated down the list",
+    ])).toBeNull();
+    expect(line(character, "**Facts people compare are figures.**")).toContain("is an icon button, not a full button repeated down the list, even when it is the card's only action");
+  });
+
+  test("an ordinary status is a badge on the name's line and the distance sits among the figures, so the card stays short", () => {
+    const figures = line(character, "**Facts people compare are figures.**");
+    expect(outOfOrder(figures, [
+      "An ordinary status", "a soft badge at the end of the name's line", "never a tinted bar on a line of its own",
+      "only a notice that changes the plan", "takes a sentence on a tint",
+    ])).toBeNull();
+    expect(line(character, "A card carries what people decide by")).toContain("the distance away among them rather than on a line of its own");
+  });
+
+  test("a list one card wide on a desktop is rows with a square picture, never a banner across the column", () => {
+    expect(outOfOrder(line(character, "A card carries what people decide by"), [
+      "a banner goes across a card only as wide as a phone's or a grid's card", "a list one card wide on a desktop is rows",
+      "the picture a square at the row's start", "the status and action at its end", "pushes the facts down the page",
+    ])).toBeNull();
+    expect(outOfOrder(line(itemCard, "- **Desktop:**"), [
+      "A list sorted for the person (nearest first, by name) is still browsed, not read in order", "each card is a row",
+      "the square at its start, the status and action at its end", "never a banner stretched across the column",
+    ])).toBeNull();
+  });
+
+  test("the look-pass asks about all of it, and about a clipped round piece and stick limbs, in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = verify(f);
+      const checks: [string, string[]][] = [
+        ["**Item states.**", ["Is an off item's name still easy to read, never struck through?", "an ordinary status take a tinted bar on a line of its own", "stretch a banner across each card instead of a square at the row's start"]],
+        ["**Action weight.**", ["even when it is the row's only action", "keeping an item for later drawn as a filled or full-width button fails"]],
+        ["**The first screen.**", ["a round piece (a sun, a head) cut flat by the drawing's edge", "a person drawn with thin stick limbs"]],
+      ];
+      for (const [marker, parts] of checks) {
+        const missing = missingFrom(line(text, marker), parts);
+        expect(`${f} ${marker}: ${missing.join(" | ")}`).toBe(`${f} ${marker}: `);
+      }
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [
+      line(character, "**An item's state shows on its whole card.**"), line(character, "**Facts people compare are figures.**"),
+      line(character, "A card carries what people decide by"), line(character, "**Repeated actions keep their place and shape; their weight says what they do.**"),
+      line(itemCard, "- **Closed or off:**"), line(itemCard, "- **Desktop:**"),
+      ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(verify(f), "**Item states.**"), line(verify(f), "**Action weight.**"), line(verify(f), "**The first screen.**")]),
+    ].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Remind me", "reopens", "Oasis", "Hafeef", "Hafeet", "Jahili", "Mubazzarah", "Al Ain", "flood"]) expect(added).not.toContain(name);
   });
 });
