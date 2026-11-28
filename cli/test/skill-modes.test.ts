@@ -1414,10 +1414,11 @@ describe("welcome points in a medium weight, a headline broken between phrases, 
     }
   });
 
-  test("a desktop row list gives its action one width on every row, so the facts wrap alike", () => {
+  test("a desktop row list lets its facts wrap alike on every row (replaced by 0027: no action column)", () => {
     expect(missingFrom(line(itemCard, "- **Desktop:**"), [
-      "the action column is one width on every row (the widest action's)", "so the facts beside it wrap the same way on every row",
+      "the facts under it across the row's full width (so they wrap the same way on every row)",
     ])).toEqual([]);
+    expect(line(itemCard, "- **Desktop:**")).not.toContain("the action column is one width on every row");
   });
 
   test("the look-pass asks for all of it in init and feature", () => {
@@ -1437,6 +1438,42 @@ describe("welcome points in a medium weight, a headline broken between phrases, 
   test("none of the new lines names a test brief or its content", () => {
     const added = [line(character, PITCH), line(hero, "**Desktop: a real desktop layout.**"), line(hero, "**Phone on the web:**"), line(itemCard, "- **Desktop:**"),
       ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(read(f), "**The first screen.**"), line(read(f), "**Item states.**")])].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("a desktop row ends with its action at its own width, and a status badge keeps one place down the list (2.0 evals, decision 0027)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((p) => !text.includes(p));
+  const itemCard = read("library/cards/item-card.md");
+  const character = read("knowledge/character.md");
+
+  test("a desktop row keeps no empty column for its action and never stretches the action to fill one", () => {
+    expect(missingFrom(line(itemCard, "- **Desktop:**"), [
+      "a last line with the action at its own width at the row's end", "no column is kept empty for the action", "the action is never stretched to fill one",
+    ])).toEqual([]);
+  });
+
+  test("when the name and badge don't fit on any card, every card puts its badge under the name", () => {
+    expect(line(itemCard, "- **Phone list:**")).toContain("when the two don't fit on any card, every card puts its badge on the line under its name, so the badge sits in one place down the list");
+    expect(line(character, "**Facts people compare are figures.**")).toContain("and then on every card in the list, so the badge keeps one place");
+  });
+
+  test("the look-pass asks for both in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const missing = missingFrom(line(read(f), "**Item states.**"), [
+        "Does a status badge sit beside the name on one card and under it on another?",
+        "Does a desktop row's action float in an empty column or stretch to fill one?",
+      ]);
+      expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(itemCard, "- **Desktop:**"), line(itemCard, "- **Phone list:**"), line(character, "**Facts people compare are figures.**"),
+      ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "**Item states.**"))].join("\n");
     for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet"]) expect(added).not.toContain(name);
   });
 });
