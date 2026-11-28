@@ -1036,11 +1036,12 @@ describe("a short welcome's order: its points come before the action (2.0 evals,
     expect(follows).not.toContain("the main action and three short benefits");
   });
 
-  test("the points read as part of the pitch: body size in a heavier weight, never fine print", () => {
+  test("the points read as part of the pitch: body size in a medium weight, never fine print (weight narrowed by 0026)", () => {
     const pitch = line(character, "**The first screen is the whole pitch:**");
-    expect(missingFrom(pitch, ["`body` size in a heavier weight", "`text-primary`", "read as fine print"])).toEqual([]);
-    expect(missingFrom(line(hero, "**Desktop: a real desktop layout.**"), ["`body` size in a heavier weight"])).toEqual([]);
-    expect(missingFrom(line(hero, "**Phone on the web:**"), ["`body` size in a heavier weight"])).toEqual([]);
+    expect(missingFrom(pitch, ["`body` size in a medium weight", "`text-primary`", "read as fine print"])).toEqual([]);
+    expect(missingFrom(line(hero, "**Desktop: a real desktop layout.**"), ["`body` size in a medium weight"])).toEqual([]);
+    expect(missingFrom(line(hero, "**Phone on the web:**"), ["`body` size in a medium weight"])).toEqual([]);
+    for (const t of [pitch, line(hero, "**Desktop: a real desktop layout.**"), line(hero, "**Phone on the web:**")]) expect(t).not.toContain("`body` size in a heavier weight");
   });
 
   test("the main button stays on the first screen: the drawing and the rows give, the order doesn't", () => {
@@ -1382,5 +1383,60 @@ describe("every card's one action keeps one place and shape, and a badge never w
     const added = [line(character, LADDER), line(character, FIGURES), line(itemCard, "- **Phone list:**"),
       ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(read(f), "**Action weight.**"), line(read(f), "**Item states.**")])].join("\n");
     for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Remind me", "reopens", "Oasis", "Hafeet", "Jahili", "Mubazzarah", "Al Ain", "flood"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("welcome points in a medium weight, a headline broken between phrases, a welcome button that leads, and one action width per desktop row (2.0 evals, decision 0026)", () => {
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8");
+  const character = read("knowledge/character.md");
+  const hero = read("library/screens/landing-hero.md");
+  const itemCard = read("library/cards/item-card.md");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const PITCH = "**The first screen is the whole pitch:**";
+
+  test("a welcome's points are a medium weight: heavier than the line, not bold, so the headline stays the one heavy thing", () => {
+    expect(missingFrom(line(character, PITCH), [
+      "`body` size in a medium weight", "in `text-primary`, not bold", "the headline is the only bold text in the group", "bold points compete with it",
+    ])).toEqual([]);
+  });
+
+  test("a headline that runs to two lines breaks between phrases, with its letters not squeezed", () => {
+    expect(missingFrom(line(character, PITCH), [
+      "A headline that runs to two lines breaks between its phrases", "so each line starts with a phrase's first word",
+      "letters set no tighter than about -0.02em",
+    ])).toEqual([]);
+  });
+
+  test("the welcome's main button is the largest control in the group at both sizes", () => {
+    for (const m of ["**Desktop: a real desktop layout.**", "**Phone on the web:**"]) {
+      expect(missingFrom(line(hero, m), ["at least 52 px tall", "the largest control on the page"])).toEqual([]);
+    }
+  });
+
+  test("a desktop row list gives its action one width on every row, so the facts wrap alike", () => {
+    expect(missingFrom(line(itemCard, "- **Desktop:**"), [
+      "the action column is one width on every row (the widest action's)", "so the facts beside it wrap the same way on every row",
+    ])).toEqual([]);
+  });
+
+  test("the look-pass asks for all of it in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const text = read(f);
+      const checks: [string, string[]][] = [
+        ["**The first screen.**", ["at `body` size in a medium weight, or as fine print or bold", "Does a two-line headline break inside a phrase", "Is the main button under 52 px tall"]],
+        ["**Item states.**", ["On a desktop list of rows, do the facts wrap differently from row to row?"]],
+      ];
+      for (const [marker, parts] of checks) {
+        const missing = missingFrom(line(text, marker), parts);
+        expect(`${f} ${marker}: ${missing.join(" | ")}`).toBe(`${f} ${marker}: `);
+      }
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(character, PITCH), line(hero, "**Desktop: a real desktop layout.**"), line(hero, "**Phone on the web:**"), line(itemCard, "- **Desktop:**"),
+      ...["modes/init.md", "modes/feature.md"].flatMap((f) => [line(read(f), "**The first screen.**"), line(read(f), "**Item states.**")])].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet"]) expect(added).not.toContain(name);
   });
 });
