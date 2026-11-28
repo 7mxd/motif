@@ -910,7 +910,7 @@ describe("ordered lists, statuses in colour, welcome points as one block and moo
   test("a short welcome's points are one block tied to the actions: one card, not a band to the edges or loose rows", () => {
     const pitch = line(character, "**The first screen is the whole pitch:**");
     expect(missingFrom(pitch, [
-      "one `surface` card", "held together as one block", "a hairline over them",
+      "one `surface` card", "held together as one block", "no rule over or under them",
       "loose rows left under the sign-in link", "a band to the screen's edges", "read as a strip added afterwards",
     ])).toEqual([]);
     expect(pitch).not.toContain("a `surface` band to the screen's edges or one `surface` card");
@@ -1475,5 +1475,59 @@ describe("a desktop row ends with its action at its own width, and a status badg
     const added = [line(itemCard, "- **Desktop:**"), line(itemCard, "- **Phone list:**"), line(character, "**Facts people compare are figures.**"),
       ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "**Item states.**"))].join("\n");
     for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("a phone sign-in's scene runs behind the form's card, and a welcome's points are not set between rules (2.0 evals, decision 0028)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const missingFrom = (text: string, parts: string[]) => parts.filter((p) => !text.includes(p));
+  const signIn = read("library/screens/sign-in.md");
+  const hero = read("library/screens/landing-hero.md");
+  const character = read("knowledge/character.md");
+  const PITCH = "**The first screen is the whole pitch:**";
+
+  test("on a phone the scene is a band across the top and the form's card rises over its ground", () => {
+    const phone = line(signIn, "**Phone.**");
+    expect(missingFrom(phone, [
+      "the brief's drawing as a band across the top, its ground running to the screen's edges",
+      "the form's full-width `surface` card",
+      "rising over the band's lower part",
+      "The card covers only the ground: the drawing's main shapes (a sun, a figure, a landmark) stand whole above it",
+      "the language switch sits on the scene on a `surface` chip, so it stays readable",
+      "the headline in the top third",
+    ])).toEqual([]);
+    expect(phone).not.toContain("no taller than a fifth of the screen");
+    expect(line(signIn, "A phone layout:")).toContain("the drawing as a band across the top, the form's card rising over its lower part");
+    expect(line(character, "- **Sign-in**")).toContain("on a phone, the drawing as a band across the top with the form's card rising over its ground");
+    expect(line(character, "Small means short, not narrow.")).toContain("On a phone's sign-in the scene's ground passes under the form's card; the shapes above the card stay whole.");
+    expect(line(character, "**Drawings show whole.**")).toContain("A ground may run under a phone sign-in's form card; the sun, figures and landmarks stay whole above it.");
+  });
+
+  test("a welcome's points are one card or close rows, with no rules over and under them", () => {
+    const pitch = line(character, PITCH);
+    expect(pitch).toContain("(one `surface` card, or on a desktop close rows with an icon tile each and no rule over or under them: rules over and under the points read as a form's dividers, not a pitch)");
+    expect(pitch).not.toContain("a hairline over them");
+    const desk = line(hero, "**Desktop: a real desktop layout.**");
+    expect(desk).toContain("(one `surface` card, or close rows with an icon tile each and no rule over or under them)");
+    expect(desk).not.toContain("a hairline over them");
+  });
+
+  test("the look-pass asks for both in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      const missing = missingFrom(line(read(f), "**The first screen.**"), [
+        "On a phone sign-in, does the scene run across the top with the form's card rising over its ground, its main shapes whole above the card and the language switch readable, or is it a small drawing alone above a form on a bare page?",
+        "Are a welcome's points set between rules over and under them?",
+      ]);
+      expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(signIn, "**Phone.**"), line(signIn, "A phone layout:"), line(character, "- **Sign-in**"), line(character, PITCH),
+      line(character, "Small means short, not narrow."), line(character, "**Drawings show whole.**"), line(hero, "**Desktop: a real desktop layout.**"),
+      ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "**The first screen.**"))].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet", "trail", "flag", "palm"]) expect(added).not.toContain(name);
   });
 });
