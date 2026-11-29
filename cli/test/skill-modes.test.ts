@@ -1507,10 +1507,10 @@ describe("a phone sign-in's scene runs behind the form's card, and a welcome's p
 
   test("a welcome's points are one card or close rows, with no rules over and under them", () => {
     const pitch = line(character, PITCH);
-    expect(pitch).toContain("(one `surface` card, or on a desktop close rows with an icon tile each and no rule over or under them: rules over and under the points read as a form's dividers, not a pitch)");
+    expect(pitch).toContain("on a desktop close rows on the page's own ground, an icon tile each, with no card around them and no rule over or under them");
     expect(pitch).not.toContain("a hairline over them");
     const desk = line(hero, "**Desktop: a real desktop layout.**");
-    expect(desk).toContain("(one `surface` card, or close rows with an icon tile each and no rule over or under them)");
+    expect(desk).toContain("close rows on the page's own ground with an icon tile each, no card around them and no rule over or under them");
     expect(desk).not.toContain("a hairline over them");
   });
 
@@ -1518,7 +1518,7 @@ describe("a phone sign-in's scene runs behind the form's card, and a welcome's p
     for (const f of ["modes/init.md", "modes/feature.md"]) {
       const missing = missingFrom(line(read(f), "**The first screen.**"), [
         "On a phone sign-in, does the scene run across the top with the form's card rising over its ground, its main shapes whole above the card and the language switch readable, or is it a small drawing alone above a form on a bare page?",
-        "Are a welcome's points set between rules over and under them?",
+        "Are a welcome's points set between rules over and under them, or boxed in a card on a desktop?",
       ]);
       expect(`${f}: ${missing.join(" | ")}`).toBe(`${f}: `);
     }
@@ -1529,5 +1529,37 @@ describe("a phone sign-in's scene runs behind the form's card, and a welcome's p
       line(character, "Small means short, not narrow."), line(character, "**Drawings show whole.**"), line(hero, "**Desktop: a real desktop layout.**"),
       ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "**The first screen.**"))].join("\n");
     for (const name of ["Darb", "Nuzha", "Sanad", "Bloom", "Stride", "Spot it", "report it", "Join the club", "Run together", "Remind me", "Al Ain", "Hafeet", "trail", "flag", "palm"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("a desktop welcome's points are close rows on the page, not a card (2.0 evals, decision 0029)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const hero = read("library/screens/landing-hero.md");
+  const character = read("knowledge/character.md");
+  const PITCH = "**The first screen is the whole pitch:**";
+
+  test("on a desktop the points sit on the page with no card; on a phone they keep their one card", () => {
+    const pitch = line(character, PITCH);
+    expect(pitch).toContain("on a phone one `surface` card; on a desktop close rows on the page's own ground, an icon tile each, with no card around them and no rule over or under them (a box or rules around the points set them apart from the headline's column, like a form inside the pitch)");
+    expect(pitch).not.toContain("(one `surface` card, or on a desktop close rows");
+    expect(pitch).not.toContain("its points' card and its button sit on the light page");
+    const desk = line(hero, "**Desktop: a real desktop layout.**");
+    expect(desk).toContain("held together as one block (close rows on the page's own ground with an icon tile each, no card around them and no rule over or under them)");
+    expect(desk).not.toContain("(one `surface` card, or close rows");
+    expect(line(hero, "**Phone on the web:**")).toContain("in one `surface` card");
+  });
+
+  test("the look-pass asks about a boxed desktop list of points in init and feature", () => {
+    for (const f of ["modes/init.md", "modes/feature.md"]) {
+      expect(`${f}: ${line(read(f), "**The first screen.**").includes("Are a welcome's points set between rules over and under them, or boxed in a card on a desktop?")}`).toBe(`${f}: true`);
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(character, PITCH), line(hero, "**Desktop: a real desktop layout.**"),
+      ...["modes/init.md", "modes/feature.md"].map((f) => line(read(f), "**The first screen.**"))].join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Explore trails", "outing", "trail", "park", "ranger", "cyclist"]) expect(added).not.toContain(name);
   });
 });
