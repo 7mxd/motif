@@ -2,7 +2,7 @@
 
 - Date: 2026-11-30
 - Status: Accepted. A fix in `motif shot` for SwiftUI; no skill text changes.
-- Context: full run 20261129-230135 (commit 1b6d673). The SwiftUI review case (test C) failed with 4 of 17 critical and major findings judged false. Three of those four trace back to the screenshots: on every screen, SwiftUI's content stopped about 100 pt before the trailing edge (cards about 270 of 390 pt wide), so the reviewer reported squeezed layouts and text that wrapped one word per line, and the judge called them capture artefacts. The run of 20261121-161956 drew the same app at full width.
+- Context: full run 20261129-230135 (commit 1e83b14). The SwiftUI review case (test C) failed with 4 of 17 critical and major findings judged false. Three of those four trace back to the screenshots: on every screen, SwiftUI's content stopped about 100 pt before the trailing edge (cards about 270 of 390 pt wide), so the reviewer reported squeezed layouts and text that wrapped one word per line, and the judge called them capture artefacts. The run of 20261121-161956 drew the same app at full width.
 
 ## Cause
 

@@ -2,7 +2,7 @@
 
 - Date: 2026-11-27
 - Status: Accepted. Settles a conflict inside `character.md` between the playful dial's "a run's route line" thumbnail and the schedule's calendar tile. Adds to 0022's "short, not narrow" floor and leaves the rest of 0018 to 0022 and the bars of 0013 as they are.
-- Context: targeted run 20261127-005101 (commit 9a5817d, four web briefs, six pairs each, owner 24/24 votes). Bloom passed. Darb still failed (AI 2 Motif / 3 baseline / 1 split; owner 3 of 6, needs more than half). Nuzha and Sanad failed on the AI bar only.
+- Context: targeted run 20261127-005101 (commit b73b37c, four web briefs, six pairs each, owner 24/24 votes). Bloom passed. Darb still failed (AI 2 Motif / 3 baseline / 1 split; owner 3 of 6, needs more than half). Nuzha and Sanad failed on the AI bar only.
 
 ## What lost, and why
 

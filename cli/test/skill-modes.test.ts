@@ -1255,7 +1255,7 @@ describe("a dated item's calendar tile, a scene that fills its panel and a deskt
   });
 });
 
-// Targeted run 20261127-073602 (commit dd490b5): a trail list lost both sizes to the AI judges (all four judgements). They
+// Targeted run 20261127-073602 (commit 72e1d36): a trail list lost both sizes to the AI judges (all four judgements). They
 // named the closed item's struck-through name as hard to read, a filled Save repeated on every card, and tall cards: a
 // one-word status on a bar of its own, the distance on its own line, and on a desktop a banner stretched across a single
 // wide column. The baseline's plain rows put the status and action at the row's end. Decision 0024 replaces 0019's

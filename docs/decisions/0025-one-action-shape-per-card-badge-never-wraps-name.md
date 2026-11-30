@@ -2,7 +2,7 @@
 
 - Date: 2026-11-27
 - Status: Accepted. Narrows 0024's "the keep stays an icon button, even when it is the row's only action": that holds only beside another action. The rest of 0024, 0019 to 0023 and the bars of 0013 stay as they are.
-- Context: targeted run 20261127-110946 (commit 1352b4a, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 5 Motif / 0 baseline / 1 split, Nuzha 2 / 2 / 2, Sanad 5 → 4 / 0 → 1 / 1. Nuzha's trail list lost at 390 (`36faffd4f99f` vs `0edc48a76ebb`, both judgements) and split at 1440.
+- Context: targeted run 20261127-110946 (commit b4184fa, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 5 Motif / 0 baseline / 1 split, Nuzha 2 / 2 / 2, Sanad 5 → 4 / 0 → 1 / 1. Nuzha's trail list lost at 390 (`36faffd4f99f` vs `0edc48a76ebb`, both judgements) and split at 1440.
 
 ## What lost, and why
 

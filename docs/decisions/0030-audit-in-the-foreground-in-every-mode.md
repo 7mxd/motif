@@ -2,7 +2,7 @@
 
 - Date: 2026-11-30
 - Status: Accepted. Extends review mode's existing foreground rule to init and feature. Nothing else changes.
-- Context: full run 20261129-230135 (commit 1b6d673). One B case (a Svelte feature) failed "The feature's page loads without errors": the session ended its turn while `motif shot` was still running, so no audit was kept. Its first audit ran in the foreground with a 10-minute shell limit and, with several state scripts and `--rtl`, did not finish in time. The session then started it again in the background and ended its turn waiting for it; a headless session that ends its turn ends there.
+- Context: full run 20261129-230135 (commit 1e83b14). One B case (a Svelte feature) failed "The feature's page loads without errors": the session ended its turn while `motif shot` was still running, so no audit was kept. Its first audit ran in the foreground with a 10-minute shell limit and, with several state scripts and `--rtl`, did not finish in time. The session then started it again in the background and ended its turn waiting for it; a headless session that ends its turn ends there.
 
 ## Why
 
@@ -15,4 +15,4 @@ The audit step in `modes/init.md` and `modes/feature.md` adds: "Run it in the fo
 ## Consequences
 
 - Files: `skill/modes/init.md`, `skill/modes/feature.md`. Their test is the last block of `cli/test/skill-modes.test.ts`, which also checks that review keeps its own rule.
-- The case reruns with the five Next.js B cases after the full run (Next.js pinned to 16.4.6 in 0b4c9db). Pass: that case passes and none of the rerun cases ends with `motif shot` still running.
+- The case reruns with the five Next.js B cases after the full run (Next.js pinned to 16.4.6 in 38d3ef0). Pass: that case passes and none of the rerun cases ends with `motif shot` still running.

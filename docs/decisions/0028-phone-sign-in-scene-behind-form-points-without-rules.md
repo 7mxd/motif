@@ -2,7 +2,7 @@
 
 - Date: 2026-11-28
 - Status: Accepted. Replaces the phone sign-in's "drawing or mark at the top (no taller than a fifth of the screen)" in `sign-in.md`, and drops 0020/0021's desktop option of "a hairline over them and one under" for a welcome's points. The rest of 0018 to 0027 and the bars of 0013 stay as they are.
-- Context: targeted run 20261128-220541 (commit 165514d, Nuzha only, six pairs). AI tally 5 Motif / 0 baseline / 1 split, at the bar. Owner votes 3 Motif / 2 baseline / 1 same (50%), under the owner bar of 4 of 6. The owner's two baseline picks were `/sign-in` 390 and `/` 1440, and the owner gave the reasons.
+- Context: targeted run 20261128-220541 (commit c5ee260, Nuzha only, six pairs). AI tally 5 Motif / 0 baseline / 1 split, at the bar. Owner votes 3 Motif / 2 baseline / 1 same (50%), under the owner bar of 4 of 6. The owner's two baseline picks were `/sign-in` 390 and `/` 1440, and the owner gave the reasons.
 
 ## What lost, and why
 

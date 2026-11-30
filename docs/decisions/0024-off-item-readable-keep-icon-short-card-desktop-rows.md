@@ -2,7 +2,7 @@
 
 - Date: 2026-11-27
 - Status: Accepted. Replaces 0019's "title struck through in `text-secondary`" for an item that is off; the rest of 0019 to 0023 and the bars of 0013 stay as they are.
-- Context: targeted run 20261127-073602 (commit dd490b5, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 4 Motif / 0 baseline / 2 split, Nuzha 4 / 2 / 0, Sanad 5 / 0 / 1. Nuzha's two baseline wins are its trail list at 390 (`c3e406bd821b`) and 1440 (`bdf49244a671`), all four judgements.
+- Context: targeted run 20261127-073602 (commit 72e1d36, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 4 Motif / 0 baseline / 2 split, Nuzha 4 / 2 / 0, Sanad 5 / 0 / 1. Nuzha's two baseline wins are its trail list at 390 (`c3e406bd821b`) and 1440 (`bdf49244a671`), all four judgements.
 
 ## What lost, and why
 

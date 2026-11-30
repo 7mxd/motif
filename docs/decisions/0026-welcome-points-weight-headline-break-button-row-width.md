@@ -2,7 +2,7 @@
 
 - Date: 2026-11-28
 - Status: Accepted. Narrows 0021's "each phrase is `body` size in a heavier weight" to a medium weight, never bold. The rest of 0021, 0018 to 0025 and the bars of 0013 stay as they are.
-- Context: targeted run 20261127-225308 (commit 3e9dd08, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 3 Motif / 1 baseline / 2 split, Nuzha 3 / 1 / 2, Sanad 2 / 2 / 2 (two judgements timed out and were made on `--resume`).
+- Context: targeted run 20261127-225308 (commit ff22580, Darb, Nuzha and Sanad, six pairs each, owner votes pending). AI tally: Darb 3 Motif / 1 baseline / 2 split, Nuzha 3 / 1 / 2, Sanad 2 / 2 / 2 (two judgements timed out and were made on `--resume`).
 
 ## What lost, and why
 

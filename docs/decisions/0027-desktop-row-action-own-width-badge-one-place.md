@@ -2,7 +2,7 @@
 
 - Date: 2026-11-28
 - Status: Accepted. Reverses 0026's decision 4 ("the action column one width on every row"). The rest of 0026, 0018 to 0025 and the bars of 0013 stay as they are.
-- Context: targeted run 20261128-153954 (commit 2c5651a, Darb, Nuzha and Sanad, six pairs each). AI tally: Darb 6 Motif / 0 baseline / 0 split, Sanad 6 / 0 / 0, Nuzha 2 / 4 / 0. Owner votes: Darb 5 / 1, Sanad 4 / 1 (one "same"), Nuzha 5 / 1. Darb and Sanad passed this run; Nuzha missed the AI bar. Nuzha's trail list has not won a pair in five runs (BB, BB, BB, BM/BB, BB).
+- Context: targeted run 20261128-153954 (commit 1f1106e, Darb, Nuzha and Sanad, six pairs each). AI tally: Darb 6 Motif / 0 baseline / 0 split, Sanad 6 / 0 / 0, Nuzha 2 / 4 / 0. Owner votes: Darb 5 / 1, Sanad 4 / 1 (one "same"), Nuzha 5 / 1. Darb and Sanad passed this run; Nuzha missed the AI bar. Nuzha's trail list has not won a pair in five runs (BB, BB, BB, BM/BB, BB).
 
 ## What lost, and why
 

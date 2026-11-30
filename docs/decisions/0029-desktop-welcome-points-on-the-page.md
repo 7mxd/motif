@@ -2,7 +2,7 @@
 
 - Date: 2026-11-29
 - Status: Accepted. Narrows 0020/0021/0028's "one `surface` card, or on a desktop close rows" for a welcome's points: on a desktop only the close rows remain. The phone keeps its one `surface` card. The rest of 0018 to 0028 and the bars of 0013 stay as they are.
-- Context: targeted run 20261129-000848 (commit c0982d3; Darb, Nuzha, Sanad). Nuzha's owner votes were 3 Motif / 3 baseline (50%), under the owner bar of 4 of 6. The owner's three baseline picks were `/` 390, `/` 1440 and `/trails` 1440, and the owner gave the reasons with the pairs side by side. The owner added that the two sides are very close and that opinions differ.
+- Context: targeted run 20261129-000848 (commit c369d62; Darb, Nuzha, Sanad). Nuzha's owner votes were 3 Motif / 3 baseline (50%), under the owner bar of 4 of 6. The owner's three baseline picks were `/` 390, `/` 1440 and `/trails` 1440, and the owner gave the reasons with the pairs side by side. The owner added that the two sides are very close and that opinions differ.
 
 ## What lost, and why
 
