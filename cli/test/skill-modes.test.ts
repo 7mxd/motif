@@ -1584,3 +1584,71 @@ describe("motif shot --audit runs in the foreground in every mode that takes it 
     for (const name of ["Darb", "Nuzha", "Sanad", "Svelte", "settings", "email"]) expect(added).not.toContain(name);
   });
 });
+
+describe("no added back link, buttons inside their card, one place for the status, a bar for a count against a limit (2.0 evals, decision 0032)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const card = read("library/cards/item-card.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const NAMED = "**The app is named on every screen.**";
+  const AGAIN = "**The sign-in page doesn't offer to sign in again.**";
+  const REPEATED = "**Repeated actions keep their place and shape;";
+  const STATE = "**An item's state shows on its whole card.**";
+  const PROGRESS = "**Progress never starts empty.**";
+  const WORKING = "**A working list on a desktop is a full screen.**";
+  const LABEL = "**A button's label is never small.**";
+  const ROW = "- **Desktop:** a grid of the same banner cards";
+  const OFF = "- **Closed or off:**";
+
+  test("a screen people land on first gets no back link its content doesn't list", () => {
+    const named = line(character, NAMED);
+    expect(named).not.toContain("a back arrow with the app's name beside it");
+    expect(named).toContain("on a phone, the mark or name at the top or above the heading. A back arrow or a \"Back\" link appears only where there is somewhere in the app to go back to (a detail opened from a list, a step after another); a screen people land on first, a welcome or a sign-in, has none, since an action the screen's content doesn't list reads as added.");
+    const again = line(character, AGAIN);
+    expect(again).not.toContain("a way back");
+    expect(again).toContain("Its header carries the mark, never a \"Sign in\" button beside the form that already is one, and no \"Back\" link the screen's content doesn't list.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes("Does a welcome or a sign-in carry an action its content doesn't list, a \"Back\" link included?")}`).toBe(`${f}: true`);
+  });
+
+  test("a row's button never runs past its card: on a phone it drops under the status on every card", () => {
+    expect(line(character, REPEATED)).toContain("or one cut off at the screen's or its card's edge. On a phone, when a row's status and a button at the list's shared width don't both fit on one line, the button takes the card's full width on its own line under the status, on every card in the list: a shared width is never wider than the row leaves.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("Does a row's button run past its card's edge, or get cut by it?")}`).toBe(`${f}: true`);
+  });
+
+  test("the status badge keeps one spot on every card, off and full ones included; a notice is added, never in its place", () => {
+    const state = line(character, STATE);
+    expect(state).toContain("already say it is off), its facts in `text-secondary` too, its tile or picture greyed in full");
+    expect(state).toContain("its tile or picture greyed in full, with no brand colour left on the card but its reason's tint");
+    expect(state).toContain("An off or full item keeps its status badge in that same spot, its word saying so; its reason or notice is a line of its own under its facts, added to the badge and never in its place, so the status never moves from card to card.");
+    expect(state).not.toContain("opacity");
+    expect(line(card, OFF)).toContain("its status badge in the same spot as every other card's, the reason added in one short line on a pale `danger` tint under the facts");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Does an off or full card swap its status badge for a notice or a banner, so the status moves?")}`).toBe(`${f}: true`);
+  });
+
+  test("a count against a limit gets a thin bar, never empty", () => {
+    const progress = line(character, PROGRESS);
+    expect(progress).toContain("A count against a limit (7 of 10 places) gets a thin bar under its words, filled to its share, in its status's colour (`warning` once it is full); an empty one never shows.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Does a count against a limit have its thin bar?")}`).toBe(`${f}: true`);
+  });
+
+  test("a desktop list shares one button width when the labels are close; a much longer label keeps its own (0027 stands)", () => {
+    const label = line(character, LABEL);
+    expect(label).toContain("On a desktop a row's button is as wide as its longest label needs, not a wide block around a short word. The rows of one list share that width when their labels are close in length (a few letters apart); one much longer label keeps its own width rather than stretch every button around a short word.");
+    expect(line(card, ROW)).toContain("a last line with the action at its own width at the row's end (the list's shared width when the labels are close)");
+    expect(line(card, ROW)).toContain("no column is kept empty for the action, and the action is never stretched to fill one");
+    expect(line(character, WORKING)).toContain("in the same box on every card and smaller than the title; on a desktop it is one line, the box as wide as its words, not squeezed into a narrow column where it wraps;");
+    for (const f of MODES) {
+      const q = line(read(f), "**Item states.**");
+      expect(`${f}: ${q.includes("On a desktop, do a list's row buttons change width though their labels are close, or does a status sentence wrap in its box?")}`).toBe(`${f}: true`);
+      expect(`${f}: ${q.includes("Does a desktop row's action float in an empty column or stretch to fill one?")}`).toBe(`${f}: true`);
+    }
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(character, NAMED), line(character, AGAIN), line(character, REPEATED), line(character, STATE), line(character, PROGRESS), line(character, LABEL), line(character, WORKING), line(card, ROW), line(card, OFF),
+      ...MODES.flatMap((f) => ["**The first screen.**", "**Covered or cut.**", "**Item states.**"].map((m) => line(read(f), m)))].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "spots taken", "waitlist", "road closed", "Chase payment", "invoice", "meetup", "Cancelled"]) expect(added).not.toContain(name);
+  });
+});
