@@ -1563,3 +1563,24 @@ describe("a desktop welcome's points are close rows on the page, not a card (2.0
     for (const name of ["Darb", "Nuzha", "Sanad", "Explore trails", "outing", "trail", "park", "ranger", "cyclist"]) expect(added).not.toContain(name);
   });
 });
+
+describe("motif shot --audit runs in the foreground in every mode that takes it (2.0 evals, decision 0030)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const FOREGROUND = "Run it in the foreground and wait for it to finish, however long it takes; never in the background, because a session that ends while it's still running loses everything it found. When a run might take longer than your shell allows, split the screens across runs with `--routes`.";
+  const steps = { "modes/feature.md": "Run `motif shot --audit --routes <the new routes>`", "modes/init.md": "Run `motif shot --audit` for the starter screens" };
+
+  test("init and feature say to run the audit in the foreground and split a long one by routes", () => {
+    for (const [f, marker] of Object.entries(steps)) expect(`${f}: ${line(read(f), marker).includes(FOREGROUND)}`).toBe(`${f}: true`);
+  });
+
+  test("review keeps its own foreground rule", () => {
+    expect(line(read("modes/review.md"), "`motif shot --audit`: contrast")).toContain("never run it in the background, because a session that ends while it's still running loses everything it found");
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = Object.entries(steps).map(([f, m]) => line(read(f), m)).join("\n");
+    for (const name of ["Darb", "Nuzha", "Sanad", "Svelte", "settings", "email"]) expect(added).not.toContain(name);
+  });
+});
