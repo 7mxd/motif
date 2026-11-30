@@ -256,6 +256,28 @@ describe("the simulator", () => {
     expect(pickSimulator("not json")).toBeNull();
   });
 
+  test("a runtime that runs only the iPhone Duo never wins over one of the same version with an iPhone Pro (0031)", () => {
+    // As Xcode 27.2 lists them: the Duo's own "iOS 27.2" first, then the general one.
+    const list = JSON.stringify({
+      runtimes: [
+        { ...runtime("27.2", { supportedDeviceTypes: [type("iPhone Duo")] }), identifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4" },
+        runtime("27.2", { supportedDeviceTypes: [type("iPhone 17"), type("iPhone 17 Pro"), type("iPhone Duo")] }),
+      ],
+      devicetypes: [],
+    });
+    expect(pickSimulator(list, "27.2")).toEqual({
+      runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+      version: "27.2",
+      deviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      matchesSdk: true,
+    });
+    // A numbered iPhone wins over the Duo too, and the Duo is used only when nothing else runs.
+    const noPro = list.replace('{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro","name":"iPhone 17 Pro"},', "");
+    expect(pickSimulator(noPro, "27.2")?.deviceType).toBe("com.apple.CoreSimulator.SimDeviceType.iPhone-17");
+    const onlyDuo = JSON.stringify({ runtimes: [runtime("27.2", { supportedDeviceTypes: [type("iPhone Duo")] })], devicetypes: [] });
+    expect(pickSimulator(onlyDuo, "27.2")?.deviceType).toBe("com.apple.CoreSimulator.SimDeviceType.iPhone-Duo");
+  });
+
   test("Motif's own simulators, left by a run that was killed, are found by name", () => {
     const list = JSON.stringify({
       devices: {
