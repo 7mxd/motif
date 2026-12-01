@@ -2,8 +2,11 @@ import type { Page } from "../browser/cdp";
 import { AXE_SOURCE } from "./axe";
 import type { Scheme } from "./capture";
 
-/** "name": a control or image with no name a screen reader can say. "text-fit": text cut off, or a short label broken one word per line. */
-export type IssueRule = "color-contrast" | "target-size" | "target-mobile" | "motion" | "name" | "text-fit";
+/**
+ * "name": a control or image with no name a screen reader can say. "text-fit": text cut off, or a short label broken one
+ * word per line. "clipped": a control whose box runs past the edge of a box that clips it, so part of it is cut off.
+ */
+export type IssueRule = "color-contrast" | "target-size" | "target-mobile" | "motion" | "name" | "text-fit" | "clipped";
 
 /** One problem, as the page reports it. */
 export interface RawIssue {
@@ -28,6 +31,8 @@ export interface RawIssue {
   fit?: "cut" | "broken";
   /** text-fit: a heading, button, tab, chip or card title, where cut or broken text is a major problem. */
   prominent?: boolean;
+  /** clipped: how many px of the control run past the clipping box's edge. */
+  overflow?: number;
   /** What to do about it in the app's own terms, when that isn't the web's (a Flutter app has no aria-label). */
   fix?: string;
 }
@@ -67,7 +72,7 @@ export interface Place {
 export interface ReviewFinding {
   id: string;
   severity: Severity;
-  category: "contrast" | "target-size" | "reduced-motion" | "accessibility" | "typography";
+  category: "contrast" | "target-size" | "reduced-motion" | "accessibility" | "typography" | "spacing";
   source: "exact";
   location: Place;
   /** The other places the same problem was found, when there are any. */
@@ -96,6 +101,7 @@ interface AuditApi {
   setReactNative(on: boolean): void;
   motion(sampleMs: number): Promise<RawIssue[]>;
   textFit(): RawIssue[];
+  clipped(): RawIssue[];
 }
 
 declare const axe: { run(context: unknown, options: unknown): Promise<{ violations: any[] }> };
@@ -250,7 +256,7 @@ function installAudit(): boolean {
     return { width: right - left, height: bottom - top };
   };
 
-  const api: Omit<AuditApi, "textFit"> & { textFit?: AuditApi["textFit"] } = {
+  const api: Omit<AuditApi, "textFit" | "clipped"> & { textFit?: AuditApi["textFit"]; clipped?: AuditApi["clipped"] } = {
     async axe(rules, naming) {
       const result = await axe.run(document, { runOnly: { type: "rule", values: rules }, resultTypes: ["violations"] });
       const out: RawIssue[] = [];
@@ -479,6 +485,58 @@ function installAudit(): boolean {
     }
     return out;
   };
+  /**
+   * Controls whose box runs past the edge of a box that clips it (overflow hidden or clip): a button at a fixed width
+   * beside a status that can't yield, cut by its card. Its label can be whole, so text-fit doesn't see it. Only the boxes
+   * that really clip it count: an absolutely placed control skips the static boxes between it and its containing block,
+   * and a fixed one skips them all. A box that scrolls isn't one (people can scroll to it); a control wholly outside the
+   * box is hidden on purpose (a slide not shown); text cut with an ellipsis or a clamp is text-fit's. The page, when it
+   * clips sideways, clips at the screen's edge. A control inside a clipped control is reported on the outer one.
+   */
+  api.clipped = () => {
+    const out: RawIssue[] = [];
+    const clipsText = (s: CSSStyleDeclaration) => s.textOverflow === "ellipsis" || (s as unknown as { webkitLineClamp?: string }).webkitLineClamp?.match(/^\d/) != null;
+    const contains = (s: CSSStyleDeclaration) => s.transform !== "none" || s.filter !== "none" || /paint|layout|strict|content/.test(s.contain);
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    const reported: Element[] = [];
+    const candidates = [...document.querySelectorAll(CONTROLS), ...(reactNative ? pressables() : [])];
+    for (const el of candidates) {
+      if (!shown(el) || reported.some((r) => r.contains(el))) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      let pos = getComputedStyle(el).position;
+      let over = 0;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        const block = contains(s);
+        if (pos === "fixed" && !block) continue;
+        if (pos === "absolute" && s.position === "static" && !block) continue;
+        const root = p === document.body || p === document.documentElement;
+        const [cx, cy] = [["hidden", "clip"].includes(s.overflowX), root ? false : ["hidden", "clip"].includes(s.overflowY)];
+        if ((cx || cy) && clipsText(s)) break;
+        if (cx || cy) {
+          const b = p.getBoundingClientRect();
+          const box = root
+            ? { left: 0, right: document.documentElement.clientWidth, top: rect.top, bottom: rect.bottom }
+            : { left: b.left + px(s.borderLeftWidth), right: b.right - px(s.borderRightWidth), top: b.top + px(s.borderTopWidth), bottom: b.bottom - px(s.borderBottomWidth) };
+          const seenW = cx ? Math.min(rect.right, box.right) - Math.max(rect.left, box.left) : rect.width;
+          const seenH = cy ? Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) : rect.height;
+          if (seenW <= 0 || seenH <= 0) break;
+          const by = Math.max(cx ? Math.max(box.left - rect.left, rect.right - box.right) : 0, cy ? Math.max(box.top - rect.top, rect.bottom - box.bottom) : 0);
+          if (by > 1) {
+            over = Math.round(by);
+            break;
+          }
+        }
+        pos = s.position;
+      }
+      if (over) {
+        reported.push(el);
+        out.push({ rule: "clipped", ...describe(el), overflow: over });
+      }
+    }
+    return out;
+  };
   (window as unknown as { __motifAudit: AuditApi }).__motifAudit = api as AuditApi;
   return true;
 }
@@ -508,6 +566,8 @@ export async function auditPage(
   if (light && ctx.viewport === "mobile") issues.push(...(await page.evaluate<RawIssue[]>(`__motifAudit.smallTargets(44${ctx.reactNative ? ", true" : ""})`)));
   // Text that doesn't fit is the same in either scheme: looked for once, at each size.
   if (light) issues.push(...(await page.evaluate<RawIssue[]>("__motifAudit.textFit()")));
+  // So is a control cut off by the box that holds it.
+  if (light) issues.push(...(await page.evaluate<RawIssue[]>("__motifAudit.clipped()")));
   if (light && (ctx.motion ?? ctx.viewport === "desktop")) issues.push(...(await page.evaluate<RawIssue[]>(`__motifAudit.motion(${ctx.motionSampleMs ?? 300})`)));
   return issues;
 }
@@ -585,6 +645,14 @@ function judge(issue: AuditIssue): Pick<ReviewFinding, "severity" | "category" |
         fix: "Shorten the copy, or let it wrap once and give the row room.",
         withScheme: false,
       };
+    case "clipped":
+      return {
+        severity: "major",
+        category: "spacing",
+        summary: `${subject(issue, false)} runs ${issue.overflow} px past the edge of the box that holds it, and is cut off there.`,
+        fix: "Give the row room: let the control take its own line, or let it shrink to its label, so it stays inside its box. A slide meant to peek goes in a strip that scrolls (overflow-x: auto), so people can reach it.",
+        withScheme: false,
+      };
   }
 }
 
@@ -598,6 +666,9 @@ const groupKey = (i: AuditIssue) =>
   // short by the same pixels (a width of 44 or more doesn't matter: chips of different words are one cause).
   i.rule === "target-mobile" && i.classes
     ? `${i.rule}|${i.kind}|${i.classes}|${(i.width ?? 0) < 44 ? i.width : ""}|${(i.height ?? 0) < 44 ? i.height : ""}`
+    : // Controls one rule draws (the same classes) cut off on every card are one problem.
+      i.rule === "clipped" && i.classes
+    ? `${i.rule}|${i.kind}|${i.classes}`
     : i.rule === "color-contrast" && i.fg && i.bg
     ? `${i.rule}|${i.fg.toLowerCase()}|${i.bg.toLowerCase()}|${i.expected ?? 4.5}${i.kind === "icon" ? "|icon" : ""}`
     : i.rule === "color-contrast"
@@ -662,6 +733,8 @@ export function toFindings(issues: AuditIssue[]): ReviewFinding[] {
     const summary =
       lead.rule === "target-mobile" && controls > 1
         ? smallTogether(lead, controls, labels)
+        : lead.rule === "clipped" && controls > 1
+        ? `${controls} ${PLURAL[lead.kind] ?? `${lead.kind}s`} run past the edge of the box that holds them and are cut off there${labels.length ? `, such as ${labels.join(" and ")}` : ""}.`
         : lead.rule === "color-contrast" && texts.size > 1 && lead.fg && lead.bg
         ? `${texts.size} ${lead.kind === "icon" ? "icons are hard to see" : "texts are hard to read"} in ${mode}: ${lead.fg} on ${lead.bg} (${lead.ratio}:1, needs ${lead.expected ?? 4.5}:1)${labels.length ? `, such as ${labels.join(" and ")}` : ""}.`
         : verdict.summary.replace(`in ${lead.scheme} mode`, `in ${mode}`);
