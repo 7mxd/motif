@@ -1812,3 +1812,22 @@ describe("one hue for a card's chips, a bar only when the list shares one, a ton
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "spots taken", "waitlist", "run-walk", "trail", "invoice", "meetup", "repair", "ranger", "park"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a tonal button on a light primary is a dark fill (2.0 evals, decision 0037)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const REPEATED = "**Repeated actions keep their place and shape;";
+  const SENTENCE = "When `action-primary` is a light hue (a yellow, a light green or orange, whose own label is dark), a tint of it can only be paler still, so the tonal step is a dark fill instead: `text-primary`'s dark shade or the brand's deepest one, with a light label, still compact and never the colour of the filled step.";
+  const QUESTION = "When the filled button is a light hue, is the tonal one a dark fill rather than a paler tint of it?";
+
+  test("the rule follows the tonal step's examples and the look pass asks it", () => {
+    expect(line(character, REPEATED)).toContain(`claiming a job anyone could take). ${SENTENCE}`);
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Action weight.**").includes(QUESTION)}`).toBe(`${f}: true`);
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [SENTENCE, QUESTION].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "waitlist", "meetup", "run", "trail", "sunny"]) expect(text).not.toContain(name);
+  });
+});
