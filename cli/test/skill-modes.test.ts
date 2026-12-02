@@ -1612,8 +1612,9 @@ describe("no added back link, buttons inside their card, one place for the statu
     for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes("Does a welcome or a sign-in carry an action its content doesn't list, a \"Back\" link included?")}`).toBe(`${f}: true`);
   });
 
-  test("a row's button never runs past its card: on a phone it drops under the status on every card (its width changed by 0034)", () => {
-    expect(line(character, REPEATED)).toContain("or one cut off at the screen's or its card's edge. On a phone a row's button is as wide as its label needs (the list's shared width when the labels are close), at the row's end; when it doesn't fit beside the row's status, it goes on its own line under the status, still at that width at the row's end, on every card in the list, so it sits in one place down the list.");
+  test("a row's button never runs past its card: on a phone card list it takes a line of its own under the facts on every card (its width set by 0034, then 0035)", () => {
+    expect(line(character, REPEATED)).toContain("or one cut off at the screen's or its card's edge.");
+    expect(line(character, REPEATED)).toContain("then the action on its own line across the card's full inner width, on every card, so the button is easy to reach and never squeezes the bar beside it.");
     expect(line(character, REPEATED)).toContain("A shared width is never wider than the row leaves.");
     for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("Does a row's button run past its card's edge, or get cut by it?")}`).toBe(`${f}: true`);
   });
@@ -1666,15 +1667,15 @@ describe("a row's button at its label's width, the compact size, a business tool
   const PROGRESS = "**Progress never starts empty.**";
   const DRAWINGS = "**Drawings show whole.**";
 
-  test("on a phone a row's button keeps its label's width, never the card's full width (reverses 0032's full-width drop)", () => {
+  test("a business or money tool's row button keeps its label's width, never the card's full width (narrowed to records lists by 0035)", () => {
     const repeated = line(character, REPEATED);
     expect(repeated).not.toContain("the button takes the card's full width");
-    expect(repeated).toContain("It never takes the card's full width: a full-width button repeated on every card makes the list long and heavy.");
+    expect(repeated).toContain("In a business or money tool's records (the [table](#working-screens) rule) the button is as wide as its label needs (the list's shared width when the labels are close), at the row's end, and never takes the card's full width: a full-width button repeated on every record makes the list long and heavy.");
     expect(repeated).toContain("or one cut off at the screen's or its card's edge.");
     for (const f of MODES) {
       const cut = line(read(f), "**Covered or cut.**");
       expect(`${f}: ${cut.includes("Does a row's button run past its card's edge, or get cut by it?")}`).toBe(`${f}: true`);
-      expect(`${f}: ${line(read(f), "**Item states.**").includes("On a phone, does a row's button take the card's full width, or a row's filled button match the screen's main action in size?")}`).toBe(`${f}: true`);
+      expect(`${f}: ${line(read(f), "**Item states.**").includes("Does a business or money tool's row button take the card's full width, or a row's filled button match the screen's main action in size?")}`).toBe(`${f}: true`);
     }
   });
 
@@ -1704,13 +1705,47 @@ describe("a row's button at its label's width, the compact size, a business tool
   });
 
   test("a drawing's glow fades inside its band, and the drawing fills its frame", () => {
-    expect(line(character, DRAWINGS)).toContain("A glow or halo around a sun or a light fades out inside the band, never at its edge, and the drawing fills its frame rather than leaving half of it empty.");
-    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("Is a drawing's glow cut by its band's edge, or does the drawing leave half its frame empty?")}`).toBe(`${f}: true`);
+    expect(line(character, DRAWINGS)).toContain("A glow or halo around a sun or a light fades out inside the band, never at its edge, and the drawing fills its frame rather than leaving half of it empty");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("Is a drawing's glow cut by its band's edge, or does the drawing leave half its frame empty")}`).toBe(`${f}: true`);
   });
 
   test("none of the new lines names a test brief or its content", () => {
     const added = [line(character, REPEATED), line(character, TABLE), line(character, WORKING), line(character, PROGRESS), line(character, DRAWINGS),
       ...MODES.flatMap((f) => ["**Covered or cut.**", "**Item states.**"].map((m) => line(read(f), m)))].join("\n");
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "invoice", "Chase payment", "New invoice", "You're going", "spots taken", "waitlist", "meetup", "trail", "halo cut", "Cancelled"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("a phone card list's action across the card under its count's bar, a desktop card's action by its bar, a drawing's frame its own shape (2.0 evals, decision 0035)", () => {
+  const SKILL = join(import.meta.dir, "../../skill");
+  const read = (f: string) => readFileSync(join(SKILL, f), "utf8").replace(/\r\n/g, "\n");
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const REPEATED = "**Repeated actions keep their place and shape;";
+  const DRAWINGS = "**Drawings show whole.**";
+  const LABEL = "**A button's label is never small.**";
+
+  test("on a phone card list of things people join or book, the count's bar and the action each take a line of their own, the action across the card", () => {
+    const repeated = line(character, REPEATED);
+    expect(repeated).toContain("On a phone card list of things people join, book or answer (events, places, offers), the card's body runs top to bottom: its facts, then a count and its bar on a line of their own as wide as the card's text, then the action on its own line across the card's full inner width, on every card");
+    expect(line(character, LABEL)).toContain("a row's button that fills a phone card's width counts as large");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("On a phone list of things people join or book, does a count's bar sit squeezed beside the button instead of on its own line, with the action across the card under it?")}`).toBe(`${f}: true`);
+  });
+
+  test("on a desktop such a card keeps its action by its count and bar, never stranded past a gap, and the bar is no stub", () => {
+    const repeated = line(character, REPEATED);
+    expect(repeated).toContain("On a desktop such a card keeps the action at the row's end, on the line of its count and bar or the line just above it, never on a line of its own with a gap of empty card between it and the facts, and the bar runs the width of the card's text up to the action rather than a short stub.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("On a desktop, is a card's action stranded on its own line past a gap of empty card, or its bar a short stub?")}`).toBe(`${f}: true`);
+  });
+
+  test("a drawing's frame takes the drawing's own shape; no plain band fills more than a third of it", () => {
+    expect(line(character, DRAWINGS)).toContain("the frame takes the drawing's own shape (as tall as the drawing, or the drawing scaled to cover the frame), and no band of plain sky or plain ground fills more than a third of it.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("or does the drawing leave half its frame empty, a band of plain sky or ground filling more than a third of it?")}`).toBe(`${f}: true`);
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const added = [line(character, REPEATED), line(character, DRAWINGS), ...MODES.flatMap((f) => ["**Covered or cut.**", "**Item states.**"].map((m) => line(read(f), m)))].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "spots taken", "waitlist", "run-walk", "trail", "invoice", "meetup", "repair"]) expect(added).not.toContain(name);
   });
 });
