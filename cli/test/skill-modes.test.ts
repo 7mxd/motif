@@ -1631,8 +1631,9 @@ describe("no added back link, buttons inside their card, one place for the statu
 
   test("a count against a limit gets a thin bar, never empty", () => {
     const progress = line(character, PROGRESS);
-    expect(progress).toContain("A count against a limit (7 of 10 places) gets a thin bar under its words, filled to its share, in its status's colour (`warning` once it is full); an empty one never shows.");
-    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Does a count against a limit have its thin bar?")}`).toBe(`${f}: true`);
+    // Amended by 0036: the bar shows when the list's cards share one; a lone count is text.
+    expect(progress).toContain("A count against a limit (7 of 10 places) gets a thin bar under its words, filled to its share, in its status's colour (`warning` once it is full), when the list's cards share one; an empty one never shows.");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Does a count against a limit have its thin bar when the list's cards share one")}`).toBe(`${f}: true`);
   });
 
   test("a desktop list shares one button width when the labels are close; a much longer label keeps its own (0027 stands)", () => {
@@ -1698,7 +1699,7 @@ describe("a row's button at its label's width, the compact size, a business tool
 
   test("the person's own status is in brand, and a count's bar sits under its words in no box of its own", () => {
     const progress = line(character, PROGRESS);
-    expect(progress).toContain("in its status's colour (`warning` once it is full); an empty one never shows.");
+    expect(progress).toContain("in its status's colour (`warning` once it is full), when the list's cards share one; an empty one never shows.");
     expect(progress).toContain("The person's own status, its badge and its bar, is in `brand`, never `info` or any hue the screen uses nowhere else.");
     expect(progress).toContain("A count and its bar are facts on the card's body, straight under their words, in no box or tint of their own and apart from a status sentence's box.");
     for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Is the person's own badge or bar in a hue the screen uses nowhere else, or a count's bar in a box of its own?")}`).toBe(`${f}: true`);
@@ -1747,5 +1748,67 @@ describe("a phone card list's action across the card under its count's bar, a de
   test("none of the new lines names a test brief or its content", () => {
     const added = [line(character, REPEATED), line(character, DRAWINGS), ...MODES.flatMap((f) => ["**Covered or cut.**", "**Item states.**"].map((m) => line(read(f), m)))].join("\n");
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "spots taken", "waitlist", "run-walk", "trail", "invoice", "meetup", "repair"]) expect(added).not.toContain(name);
+  });
+});
+
+describe("one hue for a card's chips, a bar only when the list shares one, a tonal fill that reads as a button, a header-height language switch, an unboxed points block (2.0 evals, decision 0036)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const FIGURES = "**Facts people compare are figures.**";
+  const PROGRESS = "**Progress never starts empty.**";
+  const REPEATED = "**Repeated actions keep their place and shape;";
+  const SWITCH = "**Bilingual apps show their language switch**";
+  const WEB_WELCOME = "**Phone welcome on the web:**";
+
+  test("a card's chips share one hue; a level shows by a filled shape, never a colour per level", () => {
+    const figures = line(character, FIGURES);
+    expect(figures).toContain("a card's chips share one hue: a level (difficulty, effort, pace) shows by a small shape filled to it (one, two or three bars or dots beside its word, the same in the filters), never by a different colour for each level");
+    expect(figures).toContain("Only a status (closed, full, late) keeps its own colour.");
+    expect(figures).not.toContain("each level its own colour");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Do a card's chips share one hue, a level shown by a small filled shape rather than a colour of its own?")}`).toBe(`${f}: true`);
+  });
+
+  test("a count only one card has is a line of text with no bar", () => {
+    expect(line(character, PROGRESS)).toContain("When only one card in a list has such a count (a queue on the one full item), it is a line of text in its status's colour with no bar");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Does a count against a limit have its thin bar when the list's cards share one, and is a count only one card has a line of text with no bar?")}`).toBe(`${f}: true`);
+  });
+
+  test("a tonal button's fill is a clear step stronger than its card", () => {
+    expect(line(character, REPEATED)).toContain("**Tonal**, `action-secondary` with `on-action-secondary`, its fill a clear step stronger than the card it sits on (a pale wash a shade off the card reads as disabled)");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Action weight.**").includes("Is a tonal button's fill a clear step stronger than its card, or a pale wash that reads as disabled?")}`).toBe(`${f}: true`);
+  });
+
+  test("the language switch is as tall as the header's other controls", () => {
+    expect(line(character, SWITCH)).toContain("It is as tall as the header's other controls (the mark, a back or menu button), 32 to 36 points, never a tall round bubble taller than the mark beside it.");
+    expect(line(character, SWITCH)).toContain("an outlined pill at least 32 points tall");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Small labels.**").includes("Is the pill as tall as the header's other controls, or a tall bubble taller than the mark beside it?")}`).toBe(`${f}: true`);
+  });
+
+  test("a short welcome's points stay one block, on a soft fill with no outline", () => {
+    const web = line(character, WEB_WELCOME);
+    expect(web).toContain("the points follow the line, together in one block on a soft fill with no outline (an outlined box around rows that already have icon tiles reads as boxed twice), a point about a closure or a risk with its tile in its status's tint,");
+    expect(web).toContain("and the main action and the quiet one close the page one section's gap under it");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes("as one card or block between the line and the button") && line(read(f), "**The first screen.**").includes("Is that block an outlined box around rows that already have icon tiles?")}`).toBe(`${f}: true`);
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    // Only the sentences 0036 added; the older text on these lines is checked by its own decision's tests.
+    const added = [
+      line(character, FIGURES).match(/a card's chips share one hue:[^.]*\. Only a status[^.]*\./)?.[0] ?? "MISSING",
+      line(character, PROGRESS).match(/when the list's cards share one;[^.]*\. When only one card[^.]*\./)?.[0] ?? "MISSING",
+      line(character, REPEATED).match(/its fill a clear step stronger[^)]*\)/)?.[0] ?? "MISSING",
+      line(character, SWITCH).match(/It is as tall as the header's other controls[^.]*\./)?.[0] ?? "MISSING",
+      line(character, WEB_WELCOME).match(/one block on a soft fill[^,]*\),[^,]*,/)?.[0] ?? "MISSING",
+      ...MODES.flatMap((f) => [
+        line(read(f), "**Item states.**").match(/thin bar when the list's cards share one[^?]*\? Do a card's chips[^?]*\?/)?.[0] ?? "MISSING",
+        line(read(f), "**Action weight.**").match(/Is a tonal button's fill[^?]*\?/)?.[0] ?? "MISSING",
+        line(read(f), "**Small labels.**").match(/Is the pill as tall[^?]*\?/)?.[0] ?? "MISSING",
+        line(read(f), "**The first screen.**").match(/Is that block an outlined box[^?]*\?/)?.[0] ?? "MISSING",
+      ]),
+    ];
+    expect(added).not.toContain("MISSING");
+    const text = added.join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "spots taken", "waitlist", "run-walk", "trail", "invoice", "meetup", "repair", "ranger", "park"]) expect(text).not.toContain(name);
   });
 });
