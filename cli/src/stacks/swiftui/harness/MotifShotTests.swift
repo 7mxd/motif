@@ -231,6 +231,10 @@ struct MotifShotError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
+/// How long a window must stay unchanged to count as settled, in seconds: longer than the short delay an entrance
+/// animation is often given (`.delay(0.2)`), which leaves the screen still before it starts.
+private let quietFor = 0.6
+
 #if !os(macOS)
 @MainActor
 enum MotifShotDrawing {
@@ -306,21 +310,43 @@ enum MotifShotDrawing {
         return (png, "Screens were drawn from their layers, without the render server: blurs and materials may be missing.", stateError)
     }
 
-    /// Lets the main run loop turn until the window's layers stop changing (two quiet turns in a row), or the time is up.
-    /// A layer is changing while it is laid out anew, shown or hidden, faded or given its contents (an image loaded).
-    /// Running animations aren't waited for: a text field's blinking caret, or a spinner, never stops.
+    /// Lets the main run loop turn until the window has stopped changing for `quietFor` seconds, or the time is up. The
+    /// window is changing while a layer is laid out anew, shown or hidden, faded or given its contents (an image loaded),
+    /// or while its pixels change: a shape drawing itself in (a ring's trim) changes no layer, only what is drawn. The
+    /// quiet stretch outlasts an entrance animation's usual delay, so one that starts a moment after the screen appears
+    /// is waited for too. An animation that never stops (a text field's blinking caret, a spinner) keeps the window
+    /// changing until the time is up, and the screen is drawn as it is then.
     private static func settleWindow(_ window: UIWindow, seconds: Double) {
         let deadline = Date().addingTimeInterval(seconds)
-        var last = ""
-        var quiet = 0
+        var last: (layers: String, pixels: Data)?
+        var quietSince = Date()
         while Date() < deadline {
             window.layoutIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            let now = describe(window.layer)
-            quiet = now == last ? quiet + 1 : 0
-            if quiet >= 2 { return }
+            let now = (layers: describe(window.layer), pixels: pixels(window))
+            if let last, last.layers == now.layers, last.pixels == now.pixels {
+                if Date().timeIntervalSince(quietSince) >= quietFor { return }
+            } else {
+                quietSince = Date()
+            }
             last = now
         }
+    }
+
+    /// The window's pixels at 1×, as last put on screen (drawn from its layers when it has no screen), to tell whether
+    /// anything drawn changed between two turns of the run loop.
+    private static func pixels(_ window: UIWindow) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let bounds = window.bounds
+        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+            if window.windowScene == nil || !window.drawHierarchy(in: bounds, afterScreenUpdates: false) {
+                window.layer.render(in: context.cgContext)
+            }
+        }
+        return (image.cgImage?.dataProvider?.data as Data?) ?? Data()
     }
 
     private static func editing(_ view: UIView) -> Bool {
@@ -564,21 +590,33 @@ enum MotifShotDrawing {
         return png
     }
 
-    /// Lets the main run loop turn until the window's views and layers stop changing (two quiet turns in a row), or the
-    /// time is up, as in the simulator: a view laid out anew, shown or hidden, faded, or given its contents.
+    /// Lets the main run loop turn until the window's views, layers and pixels have stopped changing for `quietFor`
+    /// seconds, or the time is up, as in the simulator: a view laid out anew, shown or hidden, faded, given its contents,
+    /// or drawn differently (a shape drawing itself in), including an entrance animation that starts after a short delay.
     private static func settleWindow(_ window: NSWindow, seconds: Double) {
         let deadline = Date().addingTimeInterval(seconds)
-        var last = ""
-        var quiet = 0
+        var last: (views: String, pixels: Data)?
+        var quietSince = Date()
         while Date() < deadline {
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            let now = describe(window.contentView)
-            quiet = now == last ? quiet + 1 : 0
-            if quiet >= 2 { return }
+            let now = (views: describe(window.contentView), pixels: pixels(window))
+            if let last, last.views == now.views, last.pixels == now.pixels {
+                if Date().timeIntervalSince(quietSince) >= quietFor { return }
+            } else {
+                quietSince = Date()
+            }
             last = now
         }
+    }
+
+    /// The window's content drawn by AppKit at 1×, to tell whether anything drawn changed between two turns.
+    private static func pixels(_ window: NSWindow) -> Data {
+        guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return Data() }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let bytes = rep.bitmapData else { return Data() }
+        return Data(bytes: bytes, count: rep.bytesPerRow * rep.pixelsHigh)
     }
 
     /// A view's frames and layers, and its subviews', as a string that changes when any of them does.

@@ -10,7 +10,7 @@ Every app with an account, on every stack. Three layouts:
 
 **Rich panel (desktop and tablet, side by side).** A `brand` panel on one side, about half the width and the window's full height, holding, in this order of preference:
 
-1. **A layered preview of the product:** two or three of its real cards (the app's own components with realistic data), slightly offset from each other, the front one raised with `shadow.lg`, the ones behind it smaller and on `shadow.sm`. It shows the work the app does at a glance.
+1. **A layered preview of the product:** two or three of its real cards (the app's own components with realistic data), slightly offset from each other, the front one raised with `shadow.lg`, the ones behind it smaller and on `shadow.sm`. It shows the work the app does at a glance. When the developer gave the sign-in screen's content, the panel holds the drawing (2) and nothing else: sample cards and a quote are content nobody asked for.
 2. **Or the brief's drawing**, the activity itself (a cyclist on a hill, a plant in a pot, a suitcase), never an abstract shape.
 3. **A quote** under or beside it, in `title` (or `hero` for an energetic brief) in `on-brand`, with the person's name and role in `label` under it.
 
@@ -25,7 +25,7 @@ One [depth piece](../depth/tonal-gradient.md) may sit behind the panel's content
 5. "Forgot password?" or "Email me a link" small under its field; under the button, the way in without an account as one quiet text link.
 6. A short footer (help, the language switch) lined up with the form's edge.
 
-**Phone.** One column, no panel: the drawing or mark at the top (no taller than a fifth of the screen), centred or spanning the content width, then the `hero` headline (scaled down for the phone), its line, the fields and the button, starting in the top third. At most one depth piece behind the drawing. The form is at full width on the page or in a full-width `surface` card, never a narrow card inset far from the edges.
+**Phone.** One column, no panel: the brief's drawing as a band across the top, its ground running to the screen's edges, about a third of the screen tall, with the form's full-width `surface` card (the page's side margins, `shadow.md`) rising over the band's lower part, so about a quarter of the screen shows above the card. The card covers only the ground: the drawing's main shapes (a sun, a figure, a landmark) stand whole above it, and the language switch sits on the scene on a `surface` chip, so it stays readable (on a phone it leaves the footer for the scene's top corner). In the card: the app's mark or name, then the `hero` headline (scaled down for the phone), its line, the fields and the button, the headline in the top third of the screen. With a mark and no drawing, the mark sits at the top and the form follows on the page. At most one depth piece behind the drawing. The form is at full width on the page or in a full-width `surface` card, never a narrow card inset far from the edges.
 
 For an audience that includes people over 60, one centred card instead (about 440 px wide, the drawing or mark at its top) with roomy type: `title` heading, `body` labels and help, never `caption`.
 
@@ -69,16 +69,18 @@ Nothing focuses on load: no field is focused when the page opens, so a phone's k
 
 ### react-web
 
-A two-column grid from `lg` up, one column below; `<MotionConfig reducedMotion="user">` at the root makes the stagger instant.
+A two-column grid from `lg` up, one column below; `<MotionConfig reducedMotion="user">` at the root makes the stagger instant. Below `lg` the drawing is a band across the top, ground to the edges, and the form's card rises over its lower part; the drawing keeps its sun and figures in its top two thirds, so the card covers only ground.
 
 ```tsx
-<main className="grid min-h-dvh lg:grid-cols-2">
+<main className="relative grid min-h-dvh lg:grid-cols-2">
   <aside className="relative hidden overflow-hidden bg-brand p-12 text-on-brand lg:flex lg:flex-col lg:justify-center" aria-hidden="true">
     <PreviewStack cards={sampleCards} />
     <blockquote className="mt-10 font-display text-title">{quote}<footer className="mt-3 text-label">{person}</footer></blockquote>
   </aside>
-  <section className="flex items-center justify-center p-6">
-    <form className="w-full max-w-[400px] space-y-5" onSubmit={signIn}>
+  <div className="h-[33dvh] overflow-hidden lg:hidden" aria-hidden="true"><Scene className="h-full w-full" /></div>
+  <LanguageSwitch className="absolute end-4 top-4 rounded-full bg-surface px-3 py-1 lg:hidden" />
+  <section className="relative z-10 -mt-[9dvh] px-4 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:p-6">
+    <form className="w-full space-y-5 rounded-xl bg-surface p-6 shadow-md lg:max-w-[400px] lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none" onSubmit={signIn}>
       <h1 className="font-hero text-hero">Welcome back</h1>
       <Field label="Email" icon={<Mail aria-hidden />} type="email" autoComplete="email" />
       <Button className="w-full">Sign in</Button>
@@ -95,6 +97,10 @@ The same grid in CSS; the stagger sits inside `prefers-reduced-motion: no-prefer
 .sign-in { display: grid; min-height: 100dvh; }
 @media (min-width: 1024px) { .sign-in { grid-template-columns: 1fr 1fr; } }
 .sign-in-panel { background: var(--motif-color-brand); color: var(--motif-color-on-brand); padding: var(--motif-space-12); }
+/* a phone: the scene as a band across the top, the form's card over its ground */
+.sign-in-scene { height: 33dvh; overflow: hidden; }
+.sign-in-form { position: relative; margin: -9dvh var(--motif-space-4) 0; padding: var(--motif-space-6); background: var(--motif-color-surface); border-radius: var(--motif-radius-lg); box-shadow: var(--motif-shadow-md); }
+@media (min-width: 1024px) { .sign-in-scene { display: none; } .sign-in-form { margin: 0; background: none; box-shadow: none; } }
 .sign-in h1 { font: var(--motif-font-hero-weight, var(--motif-font-display-weight)) var(--motif-font-hero-size, var(--motif-font-display-size)) / 1.05 var(--motif-font-hero-family, var(--motif-font-display-family)); }
 ```
 
@@ -164,14 +170,15 @@ BoxWithConstraints(Modifier.fillMaxSize()) {
 
 ### react-native
 
-A phone layout: the drawing at the top, then the form; on a tablet (`useWindowDimensions().width >= 900`) the panel beside it. When `useReducedMotion()` is true, leave out the `entering` animations.
+A phone layout: the drawing as a band across the top, the form's card rising over its lower part; on a tablet (`useWindowDimensions().width >= 900`) the panel beside it. When `useReducedMotion()` is true, leave out the `entering` animations.
 
 ```tsx
-const { width } = useWindowDimensions();
+const { width, height } = useWindowDimensions();
 const reduced = useReducedMotion();
 <View style={{ flex: 1, flexDirection: width >= 900 ? "row" : "column", backgroundColor: colors.background }}>
   {width >= 900 && <View style={{ flex: 1, backgroundColor: colors.brand }} accessibilityElementsHidden><PreviewStack animate={!reduced} /></View>}
-  <View style={{ flex: 1, padding: space.s6, justifyContent: "center" }}><SignInForm /></View>
+  {width < 900 && <View style={{ height: "33%", overflow: "hidden" }} accessibilityElementsHidden><Scene /></View>}
+  <View style={width >= 900 ? { flex: 1, padding: space.s6, justifyContent: "center" } : { marginTop: -height * 0.09, marginHorizontal: space.s4, padding: space.s6, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.md }}><SignInForm /></View>
 </View>
 ```
 

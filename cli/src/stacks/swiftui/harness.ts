@@ -517,7 +517,7 @@ interface DeviceType {
  * The iOS runtime to draw on, and a phone it supports. The runtime is the one whose version is the selected Xcode's
  * iOS simulator SDK (`sdkVersion`, from `xcrun --sdk iphonesimulator --show-sdk-version`), so the SwiftUI drawn is the
  * one the app builds against; else the newest available. The phone is the newest "iPhone N Pro" (drawn at 3×), else the
- * newest iPhone. Null when there's no iOS runtime. `list` is the output of `xcrun simctl list -j runtimes devicetypes`.
+ * newest numbered iPhone, else any iPhone, looked for across every runtime of that standing before the next (decision 0031). Null when there's no iOS runtime. `list` is the output of `xcrun simctl list -j runtimes devicetypes`.
  */
 export function pickSimulator(list: string, sdkVersion?: string): Simulator | null {
   let data: { runtimes?: unknown[]; devicetypes?: unknown[] };
@@ -536,12 +536,19 @@ export function pickSimulator(list: string, sdkVersion?: string): Simulator | nu
   const sdk = sdkVersion?.trim();
   // The SDK's version first ("18.5" matches a runtime "18.5" or "18.5.1"), then the rest, newest first.
   const same = (r: Runtime) => !!sdk && (r.version === sdk || r.version!.startsWith(`${sdk}.`));
-  const ordered = [...runtimes.filter(same), ...runtimes.filter((r) => !same(r))];
-  for (const runtime of ordered) {
-    const supported = runtime.supportedDeviceTypes ?? types;
-    const phones = supported.filter((t) => /^iPhone\b/.test(t.name)).sort((a, b) => number(b.name) - number(a.name));
-    const pick = phones.find((t) => /^iPhone \d+ Pro$/.test(t.name)) ?? phones[0];
-    if (pick) return { runtime: runtime.identifier!, version: runtime.version!, deviceType: pick.identifier, matchesSdk: same(runtime) };
+  // One version can come as several runtimes: Xcode 27.2 adds an "iOS 27.2" that runs only the iPhone Duo, a foldable
+  // whose screen leaves SwiftUI less than the shot's width. So among the runtimes of one standing (the SDK's, then the
+  // rest), an "iPhone N Pro" wins, then any numbered iPhone, then any iPhone at all.
+  const phonesOf = (runtime: Runtime) =>
+    (runtime.supportedDeviceTypes ?? types).filter((t) => /^iPhone\b/.test(t.name)).sort((a, b) => number(b.name) - number(a.name));
+  const rules = [(n: string) => /^iPhone \d+ Pro$/.test(n), (n: string) => /^iPhone \d+\b/.test(n), () => true];
+  for (const tier of [runtimes.filter(same), runtimes.filter((r) => !same(r))]) {
+    for (const rule of rules) {
+      for (const runtime of tier) {
+        const pick = phonesOf(runtime).find((t) => rule(t.name));
+        if (pick) return { runtime: runtime.identifier!, version: runtime.version!, deviceType: pick.identifier, matchesSdk: same(runtime) };
+      }
+    }
   }
   return null;
 }
