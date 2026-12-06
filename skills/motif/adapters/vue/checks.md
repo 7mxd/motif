@@ -137,6 +137,14 @@ import { MotionConfig } from 'motion-v'
 </template>
 ```
 
+## `physical-direction`
+
+A fixed left or right in a component's `<style>`, a `style` binding or a Tailwind class (`margin-left`, `left:`, `text-align: left`, `ml-`, `text-left`) stays on the same side in Arabic and Hebrew.
+
+- Fix: `margin-inline-start`, `inset-inline-start`, `text-align: start`; Tailwind `ms-`, `start-`, `text-start`.
+
+It counts as a problem when your design guide keeps its start/end line (section 7, there by default); without that line, `motif check` only prints one line of advice. A deliberate fixed side (a slider's track, a map control, a chart axis) takes a `motif-ok` comment with the reason.
+
 ## `generated-edited`
 
 A generated theme file was edited by hand.
@@ -168,16 +176,19 @@ From `motif shot --audit`: something still moves when reduced motion is on.
 Vue listens to the field's own `input` event for `v-model`, so set the value and send that event:
 
 ```js
+// motif-screens: /search
 // design/states/searched.js: the results after a search. Only the search page has the field.
 const field = document.querySelector("input[name=q]");
-if (!field) return;
+if (!field) return false;
 field.value = "linen";
 field.dispatchEvent(new Event("input", { bubbles: true }));
 // Submit the form. A field outside a <form> has none: click the page's own button instead.
 field.form?.requestSubmit();
 ```
 
-- It runs in every page `motif shot` captures: start it with a guard that returns on other pages (`if (!field) return;`), or capture only its page with `--routes`.
+- Open the script with a `// motif-screens:` line naming the pages it belongs on, as above: `motif shot` runs it only there. Pick them from the app's router or its pages folder, written as the run names them (`/settings`, `/#/applications/*`; `*` stands for one part of the address, like an id). A script with no line runs on every page: leave the line off only a state that belongs on every page, like signing in.
+- Keep the guard, returning `false` (`if (!field) return false;`): where the script has nothing to do, Motif keeps no screenshot of it. Returning nothing, or simply ending, keeps the screenshot.
+- When the line names no page the run takes, the run says the state didn't run: name its pages with `--routes`. When the script returns `false` in every shot of a page its line names, the state is lost: the run fails and names it, because the line or the script is out of date with the app. Fix whichever is wrong.
 - On a Nuxt app, wait for the page to hydrate before clicking: the script runs after load, and a click before hydration does nothing. Don't wait a fixed time; wait for something only the running app shows. Have the page set `data-ready` on `<body>` in `onMounted`, and start the script with `for (let i = 0; i < 50 && !document.body.hasAttribute("data-ready"); i++) await new Promise((r) => setTimeout(r, 100));`, which waits for the attribute and gives up after five seconds.
 - Screenshots are named after the page and the state (`search@searched.mobile.png`); each starts as a first visit, and a script still running after 15 seconds is stopped and reported.
 - Use the same `--state` options for `--save` and `--against`, and mock data only.

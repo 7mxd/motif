@@ -20,6 +20,14 @@ Many items of the same kind, for scanning, finding and acting on: messages, orde
 - **Selection mode:** a way to select several rows for bulk actions, with a count and the actions in a bar.
 - **Add action:** a button for creating a new item, in the header or as a floating button on mobile.
 
+**What strong apps show:**
+
+- Each row carries what people decide by, as labelled facts or small figures, not a dense line of text: amount and age for an invoice, time and seats for an event, length and difficulty for a trail.
+- A summary above the list ("12 open · 4 overdue") that doubles as a filter.
+- Things with a look of their own (places, plants, trips) get a small drawn thumbnail; status gets a coloured chip.
+- An item's state shows on its whole card (the person's own stands out, one that is off steps back), each status is in its colour, and each kind of action has its own look; a list read in order (by date, by time, as a queue) is one column at every width ([character](../character.md#working-screens)).
+- A list may not be the right shape: a few options compared side by side read better as a comparison table, and steps in order as a checklist ([choose by the data's shape](../../library/README.md#choose-by-the-datas-shape)).
+
 ## Required states
 
 - **First page loading:** skeleton rows with the same structure as real rows.
@@ -45,6 +53,6 @@ Many items of the same kind, for scanning, finding and acting on: messages, orde
 
 ## Mobile and web
 
-- **Mobile:** full-width rows at least 44 px tall (usually 56–72 px with secondary text); swipe actions that are also reachable another way (long press or the detail screen); pull to refresh; a floating add button only if adding is the main job of the screen.
+- **Mobile:** full-width rows at least 44 px tall (usually 56–72 px with secondary text); swipe actions that are also reachable another way (long press or the detail screen); pull to refresh; a floating add button only if adding is the main job of the screen and its rows don't end in a button of their own, which it would sit on top of ([character](../character.md#working-screens)).
 - **Web:** tables for data people compare across columns, with sortable column headers and a sticky header row; secondary row actions visible on hover and on keyboard focus; arrow keys move between rows; pagination with a page size for large sets.
 - **Both:** the selected or opened item stays highlighted when people return to the list.

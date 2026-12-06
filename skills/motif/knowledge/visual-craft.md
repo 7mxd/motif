@@ -18,7 +18,7 @@ The levers, from strongest to weakest:
 
 Use one or two levers per level, not all five. A heading that is bigger, bolder, coloured, boxed and spaced out is shouting; bigger and bolder is enough.
 
-**One primary action per view.** Only one button per view uses `action-primary`. Every other action uses `action-secondary` or a quiet text button. When two things both look primary, the person has to stop and compare them, which is the opposite of what a primary action is for.
+**One primary action per view.** Only one button per view uses `action-primary`. Every other action uses `action-secondary` or a quiet text button. When two things both look primary, the person has to stop and compare them, which is the opposite of what a primary action is for. A row's action repeated down a list counts as one: its rows share it, and which of them are filled follows [character](character.md#slips-that-undo-it)'s rule for repeated actions.
 
 **Type roles by job:**
 
@@ -76,6 +76,8 @@ A starting rhythm on the 4 px scale:
 
 **Roughly 60/30/10 on working screens.** Background and surfaces cover most of the screen. Text and borders carry the structure. The accent stays rare, around a tenth, so that when it appears it means something. First impressions (a welcome or landing page, sign-in, empty states) are where the brand gets to be loud: see [character](character.md).
 
+**Accents stay small.** The optional `accent` and `accent-2` roles give a screen its second and third colour: illustration fills, kind tags and their dots, icon tiles, avatar fills, chart series after the first, numbered step badges, a marker behind one headline word. Text on them is `text-primary`. They are not buttons, links or focus (those stay `action-primary` and `focus`), and not large backgrounds. The area cap: on any screen the brand fill plus both accents cover at most about a third, and each accent alone about a tenth ([the contract](../contract/spec.md)).
+
 **`action-primary` means "you can act here".** Use it for the primary button, links and selected states. Never use it for decoration, illustration fills, section headings or large backgrounds: each of those teaches people to ignore the colour that is supposed to guide them. Bands, panels and illustrations in the brand's colour use the `brand` roles instead.
 
 **Status colours are for status only.** `success`, `warning`, `danger` and `info` mark outcomes and states. Always pair them with an icon or words, never colour alone: about one in twelve men can't tell red from green. Text on a status fill uses its `on-*` role (`on-danger` on `danger`).
@@ -121,7 +123,9 @@ Cards sitting on a surface often look better with a `border` and no shadow at al
 **Phone and desktop are different layouts, not one layout resized.**
 
 - Phone: one column, stacked; the primary action within thumb reach (bottom of the screen or end of the content); navigation in a tab bar or a back button.
-- Desktop: navigation beside the content; forms keep their readable width; secondary panels can sit beside the main one instead of below it.
+- Desktop: navigation beside the content; forms keep their readable width; secondary panels can sit beside the main one instead of below it. Home and landing screens get a real desktop layout (columns, cards side by side), never a centred phone column with empty space on both sides. A list read in order is the exception: one centred column of wide cards under a header across the content width ([character](character.md#working-screens)).
+
+**Top navigation keeps to the few destinations people use most** (three to five); the rest goes in a menu or under the profile. A top bar full of options reads as clutter, not as a full app.
 
 ## Imagery and icons
 
@@ -141,13 +145,13 @@ Cards sitting on a surface often look better with a `border` and no shadow at al
 
 Run this before you show a screen to the developer:
 
-1. There is exactly one primary action, and it uses `action-primary`.
+1. There is exactly one primary action, and it uses `action-primary` (a row's action repeated down a list counts as one).
 2. The squint test passes: the primary thing stands out and the screen breaks into a few groups.
 3. Every gap is a `space.*` role; related things sit closer than unrelated things.
 4. Every piece of text uses a type role, and reading text stays within 45–75 characters per line.
 5. No raw colours, sizes or timings anywhere (`motif check` finds them).
 6. Light and dark mode were both looked at, not just one.
-7. Every state is present: loading, empty, error, disabled and focus.
+7. Every state is present: loading, empty, error, no access (on screens that depend on who is signed in), disabled and focus.
 8. Tap targets are big enough (44×44 px on touch screens; see [accessibility](accessibility.md)).
 9. Long text was tried: a long name, a long title, a large number, a translated label.
 10. Nothing is centred that should be start-aligned.
