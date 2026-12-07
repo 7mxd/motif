@@ -400,8 +400,22 @@ function themeBlock(set: ThemeSet, readable: ReadableAction | null): string[] {
   ];
 }
 
+/**
+ * Material's import for the app's own code. From Flutter 3.47 Material lives in the material_ui package (flutter create
+ * adds it), and its widgets and ThemeData are different types from package:flutter/material.dart's: Motif's code must
+ * import the one the app uses. An app that doesn't depend on material_ui (any Flutter before 3.47) keeps the old one.
+ */
+export function materialImport(materialUi: boolean): string {
+  return materialUi ? "import 'package:material_ui/material_ui.dart';" : "import 'package:flutter/material.dart';";
+}
+
+/** A Dart source with its package:flutter/material.dart import swapped for material_ui's when the app uses it. */
+export function withMaterialImport(source: string, materialUi: boolean): string {
+  return materialUi ? source.replace("import 'package:flutter/material.dart';", materialImport(true)) : source;
+}
+
 /** Flutter theme code for the guide. The file's path is relative to the app's theme folder. */
-export function generateFlutter(set: ThemeSet, opts: { googleFonts: boolean }): GeneratedFile[] {
+export function generateFlutter(set: ThemeSet, opts: { googleFonts: boolean; materialUi?: boolean }): GeneratedFile[] {
   const t = set.base;
   const google = new Set(themeFonts(t).filter((f) => f.source === "google" || f.source === "bundled").map((f) => f.family.toLowerCase()));
   const styles = t.fonts.map((f) => ({ font: f, style: textStyle(f, google, opts.googleFonts) }));
@@ -417,7 +431,7 @@ export function generateFlutter(set: ThemeSet, opts: { googleFonts: boolean }): 
     TS_HEADER,
     "",
     ...(usesSystemFamily ? ["import 'package:flutter/foundation.dart' show defaultTargetPlatform;"] : []),
-    "import 'package:flutter/material.dart';",
+    materialImport(Boolean(opts.materialUi)),
     ...(usesGoogleFonts ? ["import 'package:google_fonts/google_fonts.dart';"] : []),
     "",
   ];

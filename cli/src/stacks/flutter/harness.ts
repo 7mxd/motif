@@ -10,7 +10,8 @@ import auditSource from "./harness/motif_audit.dart" with { type: "text" };
 import httpSource from "./harness/motif_http.dart" with { type: "text" };
 import harnessSource from "./harness/motif_shot_test.dart" with { type: "text" };
 import { defaultHooks, HOOKS_FILE, hooksSource } from "./hooks";
-import { fontAssets, packageName } from "./project";
+import { withMaterialImport } from "./generate";
+import { dependsOn, fontAssets, packageName } from "./project";
 import { familyScripts } from "./scripts";
 
 export const HARNESS_TEST = ".motif/shot/motif_shot_test.dart";
@@ -349,9 +350,10 @@ export async function runHarness(run: HarnessRun): Promise<HarnessResult> {
   let cancelExitHook = onExit(removeHarness);
   let timer: Timer | undefined;
   try {
-    writeFileSync(testFile, HARNESS_SOURCE);
+    const materialUi = dependsOn(run.appDir, "material_ui");
+    writeFileSync(testFile, withMaterialImport(HARNESS_SOURCE, materialUi));
     writeFileSync(httpFile, httpSource);
-    writeFileSync(auditFile, auditSource);
+    writeFileSync(auditFile, withMaterialImport(auditSource, materialUi));
     writeFileSync(hooksFile, run.hooks ?? hooksSource(defaultHooks(run.appDir, pkg)));
     writeFileSync(configFile, JSON.stringify({ ...run.config, outDir: resolve(run.outDir), resultPath, fonts, shots: run.shots }));
     const command = run.command ?? [flutter, "test"];

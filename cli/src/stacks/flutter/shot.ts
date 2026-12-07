@@ -382,6 +382,7 @@ export async function shootFlutter(opts: NativeShotOptions, deps: FlutterShotDep
     main: `package:${pkg}/${mainFile(appDir)}`,
     goRouter: uses(appDir, packages, "go_router"),
     googleFonts: uses(appDir, packages, "google_fonts"),
+    materialUi: dependsOn(appDir, "material_ui"),
     sharedPreferences: uses(appDir, packages, "shared_preferences"),
     ...(theme ? { theme } : {}),
     ...(setup ? { setup: setup.import } : {}),

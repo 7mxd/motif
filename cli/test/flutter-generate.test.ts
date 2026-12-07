@@ -3,7 +3,9 @@ import { springPhysics } from "../src/contract/spring";
 import { TS_HEADER } from "../src/generate/header";
 import { readableAction } from "../src/generate/readable-action";
 import { buildThemeSet } from "../src/generate/theme";
-import { generateFlutter, member, slotSize } from "../src/stacks/flutter/generate";
+import { generateFlutter, member, slotSize, withMaterialImport } from "../src/stacks/flutter/generate";
+import { hooksSource } from "../src/stacks/flutter/hooks";
+import { HARNESS_SOURCE } from "../src/stacks/flutter/harness";
 import { docFrom, hexColor, partnerTokens, validTokens, withCompanion } from "./helpers";
 
 const dartFor = (tokens: any, googleFonts = true) => {
@@ -18,6 +20,13 @@ describe("generateFlutter, the test guide (no variants)", () => {
   test("starts with Motif's header and imports Material", () => {
     expect(dart.startsWith(TS_HEADER + "\n")).toBe(true);
     expect(dart).toContain("import 'package:flutter/material.dart';");
+    expect(dart).not.toContain("material_ui");
+  });
+
+  test("an app on material_ui (Flutter 3.47 and later) gets Material from there: its ThemeData is a different type", () => {
+    const [file] = generateFlutter(buildThemeSet(docFrom(validTokens())), { googleFonts: true, materialUi: true });
+    expect(file!.content).toContain("import 'package:material_ui/material_ui.dart';");
+    expect(file!.content).not.toContain("package:flutter/material.dart");
   });
 
   test("colours: a theme extension with one field per role, light and dark", () => {
@@ -351,5 +360,25 @@ describe("generateFlutter, a light action colour (HiSalon's mint on a near-white
       expect(dart).toContain("style: TextButton.styleFrom(shape: corners),");
       expect(dart).toContain("style: ElevatedButton.styleFrom(shape: corners),");
     }
+  });
+});
+
+describe("Material's import in the screenshot files", () => {
+  const spec = { main: "package:shop/main.dart", goRouter: false, googleFonts: false, sharedPreferences: false, screens: [] };
+
+  test("motif_hooks.dart follows the app: material_ui when it depends on it, package:flutter/material.dart otherwise", () => {
+    expect(hooksSource(spec)).toContain("import 'package:flutter/material.dart';");
+    expect(hooksSource(spec)).not.toContain("material_ui");
+    const ui = hooksSource({ ...spec, materialUi: true });
+    expect(ui).toContain("import 'package:material_ui/material_ui.dart';");
+    expect(ui).not.toContain("package:flutter/material.dart");
+  });
+
+  test("the harness's Material import is swapped for material_ui's, and left alone otherwise", () => {
+    expect(HARNESS_SOURCE).toContain("import 'package:flutter/material.dart';");
+    expect(withMaterialImport(HARNESS_SOURCE, false)).toBe(HARNESS_SOURCE);
+    const ui = withMaterialImport(HARNESS_SOURCE, true);
+    expect(ui).toContain("import 'package:material_ui/material_ui.dart';");
+    expect(ui).not.toContain("package:flutter/material.dart");
   });
 });

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { pngSize } from "../src/browser/png";
 import { runShot } from "../src/commands/shot";
 import { runTokens } from "../src/commands/tokens";
+import { materialImport, withMaterialImport } from "../src/stacks/flutter/generate";
+import { dependsOn } from "../src/stacks/flutter/project";
 import { hasFlutter, twoVariantTokens, withCompanion } from "./helpers";
 import { cleanupTempDirs, tempDir } from "./tmp";
 
@@ -96,7 +98,11 @@ describe("a fresh flutter create app on the installed Flutter", () => {
     const r = await runTokens(app, { positionals: [], flags: {} });
     expect(r.exitCode).toBe(0);
     expect(existsSync(join(app, "lib/design/motif_theme.dart"))).toBe(true);
-    writeFileSync(join(app, "lib/main.dart"), MAIN);
+    // The app's main imports Material the way flutter create set it up (material_ui from Flutter 3.47), and so must
+    // Motif's theme: the two packages' ThemeData are different types.
+    const materialUi = dependsOn(app, "material_ui");
+    expect(readFileSync(join(app, "lib/design/motif_theme.dart"), "utf8")).toContain(materialImport(materialUi));
+    writeFileSync(join(app, "lib/main.dart"), withMaterialImport(MAIN, materialUi));
     // The starter's own widget test pumps the counter app, which is gone.
     writeFileSync(join(app, "test/widget_test.dart"), "void main() {}\n");
     const analyze = run([Bun.which("flutter")!, "analyze"], app);
