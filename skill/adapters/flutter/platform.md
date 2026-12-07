@@ -66,7 +66,7 @@ MaterialApp(
 )
 ```
 
-`supportedLocales` is what Flutter checks to pick the phone's language; without `ar` in it, an Arabic phone gets the app left to right. `flutter gen-l10n` writes `AppLocalizations` from `.arb` files. It needs the `flutter_localizations` package (`flutter pub add flutter_localizations --sdk=flutter` and `flutter pub add intl:any`), `generate: true` under `flutter:` in `pubspec.yaml`, and an `l10n.yaml`; follow Flutter's [internationalization guide](https://docs.flutter.dev/ui/accessibility-and-localization/internationalization), which changes between releases. Write user-facing text in those files, not in widgets.
+`supportedLocales` is what Flutter checks to pick the phone's language; without `ar` in it, an Arabic phone gets the app left to right. `flutter gen-l10n` writes `AppLocalizations` from `.arb` files. It needs the `flutter_localizations` package (`flutter pub add flutter_localizations --sdk=flutter` and `flutter pub add intl:any`), `generate: true` under `flutter:` in `pubspec.yaml`, and an `l10n.yaml`; follow Flutter's [internationalization guide](https://docs.flutter.dev/ui/accessibility-and-localization/internationalization), which changes between releases. Write user-facing text in those files, not in widgets. On an app that uses `material_ui`, Flutter 3.50.2 or newer writes `AppLocalizations` with the delegates from `material_ui` and `cupertino_ui`. An older `flutter gen-l10n` uses the deprecated ones from `flutter_localizations`, and `flutter analyze` reports them: run `flutter upgrade` rather than editing the generated file.
 
 ## Safe areas, keyboards and text size
 

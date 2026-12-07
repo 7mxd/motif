@@ -12,7 +12,7 @@ import { flutterDoctor } from "./doctor";
 import { flutterFonts } from "./fonts";
 import { generateFlutter } from "./generate";
 import { dartPaletteFile } from "./palette";
-import { importFor, pathDependencies } from "./project";
+import { dependsOn, importFor, pathDependencies } from "./project";
 import { dartIdentifier } from "../naming";
 import { dartFix, dartReducedMotion, dartRole, scanDart } from "./rules";
 import { discoverFlutterRoutes } from "./routes";
@@ -46,7 +46,7 @@ export const FLUTTER: NativeStack = {
 
   generate(set: ThemeSet, { root, app, themeDir }) {
     const fonts = flutterFonts(set.base, root, app, themeDir);
-    const files = generateFlutter(set, { googleFonts: fonts.googleFonts }).map((f) => ({ path: `${themeDir}/${f.path}`, content: f.content }));
+    const files = generateFlutter(set, { googleFonts: fonts.googleFonts, materialUi: dependsOn(resolve(root, app.path), "material_ui") }).map((f) => ({ path: `${themeDir}/${f.path}`, content: f.content }));
     const notes = [...fonts.notes];
     for (const v of set.variants) {
       const other = variantChanges(set.base, v.theme);

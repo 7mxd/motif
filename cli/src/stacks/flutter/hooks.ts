@@ -2,6 +2,7 @@
 // depend on which packages the app uses. motif_shot_test.dart itself stays the same from run to run.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { materialImport } from "./generate";
 import { dependsOn } from "./project";
 
 /** The app's main file under lib/: main.dart, or a flavor's (main_dev.dart) when there's no plain one. */
@@ -21,6 +22,7 @@ export function defaultHooks(appDir: string, pkg: string): HooksSpec {
     main: `package:${pkg}/${mainFile(appDir)}`,
     goRouter: dependsOn(appDir, "go_router"),
     googleFonts: dependsOn(appDir, "google_fonts"),
+    materialUi: dependsOn(appDir, "material_ui"),
     sharedPreferences: dependsOn(appDir, "shared_preferences"),
     screens: [],
   };
@@ -31,6 +33,8 @@ export interface HooksSpec {
   main: string;
   goRouter: boolean;
   googleFonts: boolean;
+  /** True when the app takes Material from the material_ui package (Flutter 3.47 and later). */
+  materialUi?: boolean;
   sharedPreferences: boolean;
   /** The generated motif_theme.dart as a package: import, when it has MotifTheme.debugVariantOverride. */
   theme?: string;
@@ -50,7 +54,7 @@ export const HOOKS_FILE = ".motif/shot/motif_hooks.dart";
 export function hooksSource(spec: HooksSpec): string {
   const states = spec.states ?? [];
   const imports = [
-    "import 'package:flutter/material.dart';",
+    materialImport(Boolean(spec.materialUi)),
     "import 'package:flutter_test/flutter_test.dart';",
     "",
     `import ${dartString(spec.main)} as app;`,

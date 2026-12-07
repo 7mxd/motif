@@ -6,6 +6,7 @@ How Motif works with a Flutter app: what it expects, how to start one, where thi
 
 - A Flutter app in Dart, with Material 3 widgets (`MaterialApp`, `ThemeData(useMaterial3: true)`). Motif's generated theme plugs into `MaterialApp`'s `theme` and `darkTheme`.
 - Flutter 3.27 or newer. The theme code uses newer `ColorScheme` roles than older versions have.
+- Material from the package the app already uses. From Flutter 3.47, Material is the `material_ui` package (`flutter create` adds it to `pubspec.yaml`), imported as `package:material_ui/material_ui.dart`, and `package:flutter/material.dart` is deprecated. The two are separate copies: a `ThemeData` from one doesn't fit a `MaterialApp` from the other. When `pubspec.yaml` lists `material_ui`, Motif's files import it, and so must every file you write; otherwise use `package:flutter/material.dart`. The examples in this guide use the older import. Don't move an app from one to the other unless the developer asks.
 - One design guide for the whole project. Motif writes the same theme for Android and iOS; [platform rules](platform.md) says what to keep different on purpose.
 
 ## How Motif recognises it

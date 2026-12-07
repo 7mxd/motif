@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { buildThemeSet } from "../src/generate/theme";
-import { generateFlutter } from "../src/stacks/flutter/generate";
+import { generateFlutter, withMaterialImport } from "../src/stacks/flutter/generate";
 import { docFrom, FIXTURES, hasFlutter, hexColor, partnerTokens, validTokens, withCompanion } from "./helpers";
 import { cleanupTempDirs, tempDir } from "./tmp";
 
@@ -89,6 +89,15 @@ function run(cmd: string[], cwd: string): { code: number; out: string } {
   return { code: r.exitCode ?? 1, out: `${r.stdout.toString()}\n${r.stderr.toString()}` };
 }
 
+/** True when the installed Flutter is 3.47 or newer, where Material is the material_ui package. */
+function materialUiFlutter(flutter: string): boolean {
+  const out = run([flutter, "--version", "--machine"], ".").out;
+  const version = /"frameworkVersion":\s*"(\d+)\.(\d+)/.exec(out.slice(out.indexOf("{")));
+  if (!version) throw new Error(`No Flutter version in: ${out}`);
+  const [major, minor] = [Number(version[1]), Number(version[2])];
+  return major > 3 || (major === 3 && minor >= 47);
+}
+
 describe("the generated Dart", () => {
   test.skipIf(!hasFlutter())("passes flutter analyze with no errors or warnings", () => {
     const flutter = Bun.which("flutter")!;
@@ -104,28 +113,36 @@ describe("the generated Dart", () => {
       if (online.code !== 0) console.log(online.out);
       expect(online.code).toBe(0);
     }
+    // On Flutter 3.47 and later the app is set up the way flutter create sets it up there: on material_ui, which the
+    // generated code then imports. Before 3.47 the package doesn't exist and the code imports package:flutter/material.dart.
+    const materialUi = materialUiFlutter(flutter);
+    if (materialUi && run([flutter, "pub", "add", "material_ui", "--offline"], dir).code !== 0) {
+      const online = run([flutter, "pub", "add", "material_ui"], dir);
+      if (online.code !== 0) console.log(online.out);
+      expect(online.code).toBe(0);
+    }
     mkdirSync(join(dir, "lib/design"), { recursive: true });
     // Two variants; a companion at two weights through _family; a family google_fonts may not have (Satoshi) through
     // _font; a space role with a point in its name.
     const tokens = withCompanion(partnerTokens());
     tokens.font.heading.$value.fontFamily = ["Satoshi", "Readex Pro"];
     tokens.space["0-5"] = { $value: { value: 2, unit: "px" } };
-    const [variants] = generateFlutter(buildThemeSet(docFrom(tokens)), { googleFonts: true });
+    const [variants] = generateFlutter(buildThemeSet(docFrom(tokens)), { googleFonts: true, materialUi });
     expect(variants!.content).toContain("'Satoshi',");
     expect(variants!.content).toContain("static const double s0p5 = 2;");
     writeFileSync(join(dir, "lib/design/motif_theme.dart"), variants!.content);
-    writeFileSync(join(dir, "lib/design/usage.dart"), USAGE);
+    writeFileSync(join(dir, "lib/design/usage.dart"), withMaterialImport(USAGE, materialUi));
     // The other shape: no variants, and plain family names.
-    const [plain] = generateFlutter(buildThemeSet(docFrom(withCompanion(validTokens()))), { googleFonts: false });
+    const [plain] = generateFlutter(buildThemeSet(docFrom(withCompanion(validTokens()))), { googleFonts: false, materialUi });
     writeFileSync(join(dir, "lib/design/plain_theme.dart"), plain!.content);
     // The system font with an Arabic companion: no family of its own, the companion as its fallback (v0.5.0 sweep).
     const systemTokens = validTokens();
     systemTokens.font.body.$value.fontFamily = ["system-ui", "Readex Pro"];
     systemTokens.font.heading.$value.fontFamily = ["system-ui", "Readex Pro"];
-    const [system] = generateFlutter(buildThemeSet(docFrom(systemTokens)), { googleFonts: true });
+    const [system] = generateFlutter(buildThemeSet(docFrom(systemTokens)), { googleFonts: true, materialUi });
     expect(system!.content).toContain("fontFamilyFallback: [_family('Readex Pro')],");
     writeFileSync(join(dir, "lib/design/system_theme.dart"), system!.content);
-    const [systemPlain] = generateFlutter(buildThemeSet(docFrom(systemTokens)), { googleFonts: false });
+    const [systemPlain] = generateFlutter(buildThemeSet(docFrom(systemTokens)), { googleFonts: false, materialUi });
     expect(systemPlain!.content).toContain("fontFamily: _systemFamily,\n    fontFamilyFallback: ['Readex Pro'],");
     writeFileSync(join(dir, "lib/design/system_plain_theme.dart"), systemPlain!.content);
     // HiSalon's mint on a near-white page, in the default variant and the partner one: actionText for text,
@@ -134,12 +151,12 @@ describe("the generated Dart", () => {
     readableTokens.color["action-primary"].$value = hexColor("#7EEBC1");
     readableTokens.color["action-primary"].$extensions["dev.motif"].variants = { partner: { value: hexColor("#7EEBC1") } };
     readableTokens.color.background.$value = hexColor("#F7F9F8");
-    const [readable] = generateFlutter(buildThemeSet(docFrom(readableTokens)), { googleFonts: false });
+    const [readable] = generateFlutter(buildThemeSet(docFrom(readableTokens)), { googleFonts: false, materialUi });
     expect(readable!.content).toContain("foregroundColor: colors.actionText,");
     expect(readable!.content).toContain("style: ElevatedButton.styleFrom(\n          foregroundColor: colors.actionText,");
     writeFileSync(join(dir, "lib/design/readable_theme.dart"), readable!.content);
     mkdirSync(join(dir, "test"), { recursive: true });
-    writeFileSync(join(dir, "test/system_family_test.dart"), SYSTEM_FAMILY_TEST);
+    writeFileSync(join(dir, "test/system_family_test.dart"), withMaterialImport(SYSTEM_FAMILY_TEST, materialUi));
 
     const analyze = run([flutter, "analyze", "lib/design"], dir);
     if (analyze.code !== 0) console.log(analyze.out);
