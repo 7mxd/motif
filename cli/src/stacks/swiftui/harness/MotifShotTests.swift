@@ -7,6 +7,7 @@ import SwiftUI
 import XCTest
 #if os(macOS)
 import AppKit
+import IOKit.pwr_mgt
 #else
 import UIKit
 #endif
@@ -413,6 +414,7 @@ enum MotifShotDrawing {
         NSApp.setActivationPolicy(.accessory)
         if NSApp.isActive { NSApp.deactivate() }
         MotifAccessibility.enable()
+        keepDisplayAwake()
         let missing = MotifShotWindow.activeLook.filter { class_getInstanceMethod(NSWindow.self, NSSelectorFromString($0)) == nil }
         guard !missing.isEmpty else { return nil }
         return "This macOS's AppKit has no \(missing.joined(separator: ", ")), which Motif answers to draw its windows as the window in front: buttons, switches and the title bar's buttons may be drawn grey, as in a window behind the others. Tell Motif's maintainers which macOS you use."
@@ -420,6 +422,25 @@ enum MotifShotDrawing {
 
     /// Draw with AppKit alone, never the window server (MOTIF_SWIFTUI_APPKIT=1, to test that way).
     static var appKitOnly = false
+
+    /// While the Mac's display sleeps, the window server gives every window's picture at 90% of its size (2594×1622 for a
+    /// 1440×900 window at 2×), so each shot fell back to AppKit alone (issue 45). The run keeps the display on, and wakes
+    /// it if it is off, as a person at the Mac would; the assertions end with the run's process.
+    private static var awake: [IOPMAssertionID] = []
+    private static func keepDisplayAwake() {
+        var id = IOPMAssertionID(0)
+        if IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                       "Motif is taking screenshots" as CFString, &id) == kIOReturnSuccess { awake.append(id) }
+        guard displayAsleep else { return }
+        var woken = IOPMAssertionID(0)
+        if IOPMAssertionDeclareUserActivity("Motif is taking screenshots" as CFString, kIOPMUserActiveLocal, &woken) == kIOReturnSuccess {
+            awake.append(woken)
+        }
+        let deadline = Date().addingTimeInterval(5)
+        while displayAsleep && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    }
+
+    private static var displayAsleep: Bool { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
 
     /// Said once when a shot couldn't be taken from the window server, with what it gave instead.
     static func withoutWindowServer(_ why: String) -> String {
@@ -501,6 +522,7 @@ enum MotifShotDrawing {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             }
         }
+        if displayAsleep && !appKitOnly { why = "the Mac's display was asleep and couldn't be woken, as with its lid closed; \(why)" }
         let png = try viewsPicture(window, scale: shot.scale, dark: shot.dark)
         after(window, png)
         return (png, withoutWindowServer(why), stateError)
