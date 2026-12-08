@@ -1,6 +1,7 @@
 // Runs one headless Claude Code session: the prompt on standard input, every event saved to a transcript, isolation checked as soon as
 // the session starts, a time limit, and the developer's usage limit noticed. The whole process tree is stopped on a time limit or Ctrl+C,
 // and soon after the session's result when it doesn't exit by itself (something it started, like an emulator, keeps it attached).
+// The computer sleeping during a session is noticed too: a session it stalled isn't counted as Motif's failure.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -21,11 +22,44 @@ export interface SessionSpec {
   resultGraceMs?: number;
   /** What the first event must show; with no pluginDir (the grader, Test A's a-* sessions), no plugin may be loaded. */
   expect: { pluginDir?: string; auto: boolean; tools: string[]; personal?: string[] };
+  /** The wall clock and how often it's read, to notice the computer sleeping (a stand-in clock in tests). */
+  clock?: { now: () => number; tickMs?: number };
+  /** How long the computer may sleep in all during a session before it's stopped (ten minutes unless set). */
+  sleepStopMs?: number;
 }
 
-export type SessionEnd = "finished" | "turn-cap" | "budget-cap" | "time-limit" | "usage-limit" | "not-isolated" | "failed";
+/**
+ * "slept": the computer slept during the session, and the session didn't finish: stopped at its time limit, or stopped
+ * once the computer had slept long enough that its connections are likely gone. It says nothing about Motif.
+ */
+export type SessionEnd = "finished" | "turn-cap" | "budget-cap" | "time-limit" | "usage-limit" | "not-isolated" | "slept" | "failed";
 
-export interface SessionOutcome { end: SessionEnd; init?: InitInfo; result?: ResultInfo; problems: string[]; resetsAt?: number; minutes: number }
+export interface SessionOutcome { end: SessionEnd; init?: InitInfo; result?: ResultInfo; problems: string[]; resetsAt?: number; minutes: number; asleepMinutes?: number }
+
+/** A gap between two readings of the clock longer than this beyond the tick is time the computer was asleep (or the runner was suspended). */
+export const SLEEP_SLACK_MS = 20_000;
+
+/**
+ * Notices the computer sleeping, from the wall clock: read every tick, a reading far later than one tick after the last
+ * means the process didn't run in between. Each such gap is added up, so a night of short sleeps between brief maintenance
+ * wakes counts in full.
+ */
+export function sleepWatch(clock: { now: () => number; tickMs?: number }, onSleep: (asleepMs: number) => void): { asleepMs: () => number; stop: () => void } {
+  const tick = clock.tickMs ?? 5000;
+  let last = clock.now();
+  let asleep = 0;
+  const timer = setInterval(() => {
+    const now = clock.now();
+    const gap = now - last - tick;
+    last = now;
+    if (gap > SLEEP_SLACK_MS) {
+      asleep += gap;
+      onSleep(asleep);
+    }
+  }, tick);
+  timer.unref?.();
+  return { asleepMs: () => asleep, stop: () => clearInterval(timer) };
+}
 
 /**
  * The process groups a process's descendants run in, from `ps -A -o pid=,ppid=,pgid=`: Claude Code starts each shell
@@ -136,6 +170,14 @@ export async function runSession(spec: SessionSpec): Promise<SessionOutcome> {
     forced.unref?.();
   };
   const cancelExitHook = onExit(() => stop(true));
+  // Asleep this long in all, a session's API connections are likely gone: it's stopped rather than left to its time limit.
+  let sleptTooLong = false;
+  const sleep = sleepWatch(spec.clock ?? { now: Date.now }, (asleepMs) => {
+    if (asleepMs >= (spec.sleepStopMs ?? 10 * 60_000) && !result && !sleptTooLong) {
+      sleptTooLong = true;
+      stop();
+    }
+  });
 
   let init: InitInfo | undefined;
   let result: ResultInfo | undefined;
@@ -219,6 +261,7 @@ export async function runSession(spec: SessionSpec): Promise<SessionOutcome> {
     stop();
   }, spec.timeoutMs);
   const code = await ended;
+  sleep.stop();
   clearTimeout(timer);
   clearTimeout(resultTimer);
   clearTimeout(exitTimer);
@@ -231,9 +274,19 @@ export async function runSession(spec: SessionSpec): Promise<SessionOutcome> {
 
   // Set inside the event handler, which TypeScript's narrowing can't see.
   const hit = limit as { resetsAt?: number } | null;
-  const base = { init, result, problems, minutes: Math.round((Date.now() - started) / 600) / 100, ...(hit?.resetsAt ? { resetsAt: hit.resetsAt } : {}) };
+  const asleepMinutes = Math.round(sleep.asleepMs() / 600) / 100;
+  const base = {
+    init, result, problems, minutes: Math.round((Date.now() - started) / 600) / 100,
+    ...(hit?.resetsAt ? { resetsAt: hit.resetsAt } : {}), ...(asleepMinutes > 0 ? { asleepMinutes } : {}),
+  };
   if (notIsolated) return { ...base, end: "not-isolated" };
   if (hit) return { ...base, end: "usage-limit" };
+  // Stopped because the computer slept, or at its time limit after the computer slept: the stall is the sleep's, not Motif's.
+  // A session that finished despite a sleep is judged on what it did.
+  if (sleptTooLong || (timedOut && asleepMinutes > 0)) {
+    const how = sleptTooLong ? "it was stopped" : "it reached its time limit";
+    return { ...base, problems: [...problems, `The computer slept for ${asleepMinutes} minutes during the session, and ${how} without finishing.`], end: "slept" };
+  }
   if (timedOut) return { ...base, end: "time-limit" };
   if (result?.subtype === "success" && !result.isError) return { ...base, end: "finished" };
   if (result?.subtype === "error_max_turns") return { ...base, end: "turn-cap" };

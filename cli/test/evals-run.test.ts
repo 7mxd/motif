@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { EvalCase } from "../../tests/evals/cases";
 import { AGENT_TOOLS, JUDGE_EXPECTED_TOOLS } from "../../tests/evals/claude";
 import type { Grade } from "../../tests/evals/grade";
@@ -377,6 +377,31 @@ describe("the eval runner", () => {
     expect((loadRun(h.where.results, RUN) as RunState).cases["b-search"]).toMatchObject({ status: "error", note: expect.stringContaining("API Error: 500") });
     expect(await runEvals(["--resume", RUN], h.deps, h.where)).toBe(0);
     expect(h.calls.collect).toEqual(["b-search"]);
+  });
+
+  test("a session the computer slept through isn't graded, says so, and --resume runs it again keeping the first transcript (issue 43)", async () => {
+    let n = 0;
+    const h = harness({
+      session: async (s) => {
+        h.calls.session.push(s);
+        writeFileSync(s.transcript, `attempt ${n + 1}\n`);
+        return ++n === 1
+          ? { ...finished(), init: undefined, end: "slept", asleepMinutes: 14.6, problems: ["The computer slept for 14.6 minutes during the session, and it reached its time limit without finishing."] }
+          : finished();
+      },
+    });
+    expect(await runEvals(["--cases", "b-search", "--work", h.work], h.deps, h.where)).toBe(1);
+    expect(h.calls.collect).toEqual([]);
+    const first = (loadRun(h.where.results, RUN) as RunState).cases["b-search"]!;
+    expect(first.status).toBe("error");
+    expect(first.note).toContain("The computer slept for 14.6 minutes");
+    expect(first.note).toContain("Not graded; --resume runs it again.");
+    expect(first.session?.asleepMinutes).toBe(14.6);
+    expect(await runEvals(["--resume", RUN], h.deps, h.where)).toBe(0);
+    expect(h.calls.collect).toEqual(["b-search"]);
+    const out = dirname(h.calls.session[1]!.transcript);
+    expect(readFileSync(join(out, "session.attempt-1.jsonl"), "utf8")).toBe("attempt 1\n");
+    expect(readFileSync(join(out, "session.jsonl"), "utf8")).toBe("attempt 2\n");
   });
 
   test("instruction files Claude Code would read in every session stop the run before it starts", async () => {

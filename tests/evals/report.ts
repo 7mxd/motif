@@ -110,7 +110,7 @@ export function renderReport(state: RunState, cases: EvalCase[], verdicts: TestV
     }
     if (s.session) {
       const x = s.session;
-      lines.push(`Session: ${x.end}, ${x.turns} turns, ${x.minutes} minutes, about $${x.costUsd.toFixed(2)} at API prices (your plan covers it)${x.denials.length ? `, ${x.denials.length} actions refused by auto mode` : ""}.`, "");
+      lines.push(`Session: ${x.end}, ${x.turns} turns, ${x.minutes} minutes, about $${x.costUsd.toFixed(2)} at API prices (your plan covers it)${x.denials.length ? `, ${x.denials.length} actions refused by auto mode` : ""}${x.asleepMinutes ? `, the computer asleep for ${x.asleepMinutes} of them` : ""}.`, "");
     }
     if (s.note) lines.push(`Note: ${s.note}`, "");
     if (s.status !== "graded" || !s.grade) {
