@@ -70,7 +70,9 @@ If your plan's usage limit is reached, the run pauses, says when the limit reset
 bun tests/evals/run.ts --resume <run>
 ```
 
-Ctrl+C works the same way. A case cut off mid-session, or one where Claude Code failed part-way (an API error, a crash), isn't graded and starts again from a fresh folder; cases already graded keep their results. If the limit is reached while test C is being graded, the review isn't repeated: its folder is kept and `--resume` grades it again. Resuming on a different commit is allowed, and the report says so.
+Ctrl+C works the same way. A case cut off mid-session, or one where Claude Code failed part-way (an API error, a crash), isn't graded and starts again from a fresh folder; cases already graded keep their results. A rerun keeps the attempt before it as `session.attempt-<n>.jsonl`.
+
+On macOS the runner keeps the computer from idle sleep while it runs (`caffeinate -i`, which ends with it); a closed lid still sleeps it. Every session also watches the wall clock: a gap of more than 20 seconds beyond its 5-second tick is time the computer was asleep, added up over the session. A session the computer slept during that then reaches its time limit, or that has slept 10 minutes in all without a result (its connections are likely gone), is stopped and ends `slept`: not graded, said plainly with the minutes asleep, and `--resume` runs it again. A session that finishes despite a sleep is graded as usual, and a time limit with no sleep is still the session's own. The report gives the minutes asleep beside each session's. If the limit is reached while test C is being graded, the review isn't repeated: its folder is kept and `--resume` grades it again. Resuming on a different commit is allowed, and the report says so.
 
 ## Results
 

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_TOOLS, agentArgs } from "../../tests/evals/claude";
-import { descendantGroups, runSession, shotsLeftRunning, type SessionSpec } from "../../tests/evals/session";
+import { descendantGroups, runSession, shotsLeftRunning, sleepWatch, type SessionSpec } from "../../tests/evals/session";
 import { cleanupTempDirs, tempDir } from "./tmp";
 
 afterAll(cleanupTempDirs);
@@ -87,6 +87,54 @@ describe("a session", () => {
     const o = await runSession(spec({}, { command: [join(tempDir("motif-none-"), "no-such-claude")] }));
     expect(o.end).toBe("failed");
     expect(o.init).toBeUndefined();
+  });
+});
+
+/** A stand-in wall clock that jumps ahead by sleepMs once, after `after` readings: the computer slept that long. */
+const sleepingClock = (sleepMs: number, after = 3) => {
+  let n = 0;
+  return { now: () => Date.now() + (++n > after ? sleepMs : 0), tickMs: 50 };
+};
+
+describe("the computer sleeping during a session (issue 43)", () => {
+  test("a wall-clock gap beyond the tick is counted as sleep, and short gaps aren't", async () => {
+    const slept: number[] = [];
+    const w = sleepWatch(sleepingClock(5 * 60_000, 2), (ms) => slept.push(ms));
+    await Bun.sleep(400);
+    w.stop();
+    expect(slept).toHaveLength(1);
+    expect(w.asleepMs()).toBeGreaterThanOrEqual(5 * 60_000 - 1000);
+    const quiet = sleepWatch({ now: Date.now, tickMs: 50 }, () => {});
+    await Bun.sleep(300);
+    quiet.stop();
+    expect(quiet.asleepMs()).toBe(0);
+  });
+
+  test("a session that reaches its time limit after the computer slept isn't counted as its own time limit", async () => {
+    const o = await runSession(spec({ hangMs: 60_000 }, { timeoutMs: 1500, clock: sleepingClock(2 * 60_000) }));
+    expect(o.end).toBe("slept");
+    expect(o.asleepMinutes).toBeGreaterThanOrEqual(1.9);
+    expect(o.problems.join(" ")).toContain("reached its time limit");
+  });
+
+  test("a session the computer slept long enough during is stopped without waiting for its time limit", async () => {
+    const started = Date.now();
+    const o = await runSession(spec({ hangMs: 60_000 }, { timeoutMs: 60_000, clock: sleepingClock(11 * 60_000) }));
+    expect(o.end).toBe("slept");
+    expect(o.problems.join(" ")).toContain("it was stopped");
+    expect(Date.now() - started).toBeLessThan(15_000);
+  });
+
+  test("a time limit with no sleep is still the session's own", async () => {
+    const o = await runSession(spec({ hangMs: 60_000 }, { timeoutMs: 1500, clock: { now: Date.now, tickMs: 50 } }));
+    expect(o.end).toBe("time-limit");
+    expect(o.asleepMinutes).toBeUndefined();
+  });
+
+  test("a session that finishes despite a sleep is judged on what it did", async () => {
+    const o = await runSession(spec({ hangMs: 1500 }, { clock: sleepingClock(2 * 60_000) }));
+    expect(o.end).toBe("finished");
+    expect(o.asleepMinutes).toBeGreaterThanOrEqual(1.9);
   });
 });
 

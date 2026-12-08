@@ -1,6 +1,7 @@
 // Runs Motif's agent evals (tests B, C and D, spec §13.2, and Test A's builds without Motif, Part 4 §4) through your signed-in
 // Claude Code, one case at a time, and grades them. Never an API key; never in CI. See tests/evals/README.md.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -80,6 +81,7 @@ const shellWord = (a: string) => (/[\s()*,"']/.test(a) ? `"${a.replace(/"/g, '\\
 
 const summary = (o: SessionOutcome): SessionSummary => ({
   end: o.end, model: o.init?.model ?? "", turns: o.result?.turns ?? 0, minutes: o.minutes, costUsd: o.result?.costUsd ?? 0, denials: o.result?.denials ?? [], problems: o.problems,
+  ...(o.asleepMinutes ? { asleepMinutes: o.asleepMinutes } : {}),
 });
 const resets = (at?: number) => (at ? ` (it resets ${new Date(at * 1000).toLocaleString()})` : "");
 const list = (v: unknown) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : undefined);
@@ -336,12 +338,15 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       cs.attempts += 1;
       delete cs.note;
       save();
+      // A rerun keeps the transcript of the attempt before it, so what stopped that one can still be read.
+      const transcript = join(out, "session.jsonl");
+      if (cs.attempts > 1 && existsSync(transcript)) renameSync(transcript, join(out, `session.attempt-${cs.attempts - 1}.jsonl`));
       deps.log(`${c.id}: Claude Code is working (up to ${c.minutes} minutes). Everything it does goes to ${join(out, "session.jsonl")}.`);
       if (isBaseline(c)) writeFileSync(caseMcpConfig(c), JSON.stringify({ mcpServers: {} }));
       const before = deps.agentSettings();
       const outcome = await deps.session({
         command: [ready.claude], args: caseArgs(c), cwd: cs.workspace.app, env: withTempFolder(isBaseline(c) ? baselineEnv : env, join(cs.workspace.dir, "tmp")), prompt: c.prompt,
-        transcript: join(out, "session.jsonl"), timeoutMs: c.minutes * 60_000,
+        transcript, timeoutMs: c.minutes * 60_000,
         expect: { ...(isBaseline(c) ? {} : { pluginDir: p.pluginDir }), auto: true, tools: AGENT_TOOLS, personal },
       });
       cs.session = summary(outcome);
@@ -375,8 +380,8 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
         save();
         return pause(outcome.resetsAt);
       }
-      if (!outcome.init) {
-        // Claude Code never described the session; every other case would go the same way.
+      if (!outcome.init && outcome.end !== "slept") {
+        // Claude Code never described the session; every other case would go the same way. (Not when the computer slept before it could.)
         cs.status = "error";
         cs.note = outcome.problems.join(" ") || "Claude Code didn't start.";
         save();
@@ -384,8 +389,8 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
         finish();
         return 2;
       }
-      if (outcome.end === "failed") {
-        // An API error or a crash part-way says nothing about Motif: not graded, and --resume runs it again.
+      if (outcome.end === "failed" || outcome.end === "slept") {
+        // An API error, a crash part-way or the computer sleeping says nothing about Motif: not graded, and --resume runs it again.
         cs.status = "error";
         cs.note = `${outcome.problems.join(" ")} Not graded; --resume runs it again.`;
         save();
@@ -633,6 +638,15 @@ function regrade(id: string, deps: RunDeps, where: { repo: string; results: stri
 
 if (import.meta.main) {
   const repo = resolve(import.meta.dir, "..", "..");
+  // On macOS the computer stays awake while the run goes on (an idle sleep stalls a session); caffeinate ends with the
+  // runner. A closed lid still sleeps it: the sessions then notice the sleep and aren't graded.
+  if (process.platform === "darwin" && Bun.which("caffeinate")) {
+    try {
+      spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore", detached: false }).unref();
+    } catch {
+      // Without it, a sleep is still noticed.
+    }
+  }
   const p = paths(repo);
   const motif = motifRunner([p.motifBin]);
   const code = await runEvals(
