@@ -298,10 +298,27 @@ const INNER_TO_FULL = `(() => {
 })()`;
 const INNER_BACK = `(() => { const s = window.__motifInner; if (s) { for (const [el, css] of s.styles) el.style.cssText = css; s.box.scrollTop = s.scrolled; } delete window.__motifInner; return true; })()`;
 /**
- * Waits, at most three seconds, for the page's animations that end (a fade-in: Motion keeps opacity animations under
- * reduced motion) to finish, so a screenshot doesn't catch a screen partway in. Endless ones (a spinner) aren't waited for.
+ * Waits for the page to settle before a screenshot, so it doesn't catch a screen before or partway through its entrance
+ * (issue 46): until the page has gone SETTLE_QUIET_MS with nothing in it changing (an element added or removed, an
+ * attribute or a text changed: a style a script tweens frame by frame, content mounted by a timer) and no animation that
+ * ends still running (a fade-in, a delayed or staggered one: Motion keeps opacity animations under reduced motion), at
+ * most SETTLE_MAX_MS. Endless animations (a spinner) aren't waited for; a page that keeps changing is captured as it is
+ * when the time is up. Content that first appears after the page has been still that long isn't waited for.
  */
-const ENTRANCES_DONE = `Promise.race([Promise.all(document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]).then(() => true)`;
+export const SETTLE_QUIET_MS = 600;
+export const SETTLE_MAX_MS = 5000;
+const SETTLED = `new Promise((resolve) => {
+  const start = performance.now();
+  let last = start;
+  const seen = new MutationObserver(() => { last = performance.now(); });
+  seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  const tick = () => {
+    const now = performance.now();
+    if (document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime))) last = now;
+    if (now - last >= ${SETTLE_QUIET_MS} || now - start >= ${SETTLE_MAX_MS}) { seen.disconnect(); resolve(true); } else setTimeout(tick, 50);
+  };
+  tick();
+})`;
 // A shot longer than the screen leaves a bar fixed or stuck to the bottom of the screen where the first screen ends,
 // across the middle of the page (v1 Test A: a phone's tab bar with the list running on below it), and a sidebar the
 // height of the screen stopping there (v1 Test A: a desktop app's navigation). For the shot, a bar is drawn where
@@ -552,7 +569,7 @@ export async function captureScreens(opts: CaptureOptions): Promise<{ routes: Ro
                     if (!stuck) await page.waitForQuiet(300, 5000);
                   }
                   await Bun.sleep(settleMs);
-                  await page.evaluate(ENTRANCES_DONE);
+                  await page.evaluate(SETTLED);
                   const thrown = page.takeErrors();
                   if (thrown.length > 0 || loadErrors.length > 0) {
                     addErrors(tagNew(thrown));
