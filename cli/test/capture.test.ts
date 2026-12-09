@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pngSize } from "../src/browser/png";
 import { findBrowser } from "../src/detect/browser";
-import { captureScreens, SETTLE_MAX_MS, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
+import { captureScreens, SETTLE_MAX_MS, SETTLE_QUIET_MS, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
 import { generateFallback } from "../src/generate/fallback";
 import { motifCss } from "../src/generate/motif-css";
 import { buildThemeSet } from "../src/generate/theme";
@@ -426,22 +426,23 @@ describe.skipIf(!browser)("a page that starts its entrance after it has loaded (
       expect(pixel(new Uint8Array(readFileSync(join(out, `${route.slice(1)}.mobile.png`))), 195, 200)).toEqual([255, 0, 0, 255]);
     }, 60_000);
   }
-  test("a page that changes every frame and never stops is captured once the wait's limit is up, not held up for good", async () => {
-    // Against a still page captured the same way, so a slow machine's own time cancels out: each of the two screenshots
-    // (light and dark) waits about SETTLE_MAX_MS longer.
+  test("a page that changes every frame and never stops is captured once the wait's limit is up, and only its first look waits", async () => {
+    // Against a still page captured the same way, so a slow machine's own time cancels out. Six looks (three phone sizes,
+    // light and dark): the first waits about SETTLE_MAX_MS - SETTLE_QUIET_MS longer and learns the element that never
+    // stops; the other five don't wait for it (PR 50's CI: waiting at every look made an audit test five times slower).
+    const SIZES = [390, 360, 430].map((width) => ({ name: "mobile" as const, file: `mobile-${width}`, width, height: 844, scale: 1, mobile: true }));
     const time = async (route: string) => {
       const started = Date.now();
-      const { routes } = await captureScreens({ browserPath: browser!.path, baseUrl: `http://localhost:${server.port}`, routes: [route], outDir: tempDir("motif-shots-"), viewports: PHONE, appScheme: "light" });
-      expect(routes[0]!.shots).toHaveLength(2);
+      const { routes } = await captureScreens({ browserPath: browser!.path, baseUrl: `http://localhost:${server.port}`, routes: [route], outDir: tempDir("motif-shots-"), viewports: SIZES, appScheme: "light" });
+      expect(routes[0]!.shots).toHaveLength(6);
       return Date.now() - started;
     };
     const still = await time("/sign-in");
     const restless = await time("/restless");
-    // More than one limit's wait proves it waited (each shot about SETTLE_MAX_MS - SETTLE_QUIET_MS more), with room for
-    // a slow machine's two browser starts.
-    expect(restless - still).toBeGreaterThan(SETTLE_MAX_MS);
-    expect(restless - still).toBeLessThan(2 * SETTLE_MAX_MS + 7000);
-  }, 90_000);
+    // One limit's wait, less a second for a slow machine's browser start; waiting at every look would be about six.
+    expect(restless - still).toBeGreaterThan(SETTLE_MAX_MS - SETTLE_QUIET_MS - 1000);
+    expect(restless - still).toBeLessThan(2 * SETTLE_MAX_MS);
+  }, 120_000);
 });
 
 describe.skipIf(!browser)("bars fixed or stuck to the bottom of the screen (needs Chrome, Edge or Chromium)", () => {
