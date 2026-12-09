@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pngSize } from "../src/browser/png";
 import { findBrowser } from "../src/detect/browser";
-import { captureScreens, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
+import { captureScreens, SETTLE_MAX_MS, SETTLE_QUIET_MS, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
 import { generateFallback } from "../src/generate/fallback";
 import { motifCss } from "../src/generate/motif-css";
 import { buildThemeSet } from "../src/generate/theme";
@@ -143,6 +143,14 @@ beforeAll(() => {
       // A page that fades in over two seconds (Motion keeps opacity animations under reduced motion), beside a spinner
       // that never stops.
       if (path === "/fade-in") return html('<style>@keyframes in { from { opacity: 0 } to { opacity: 1 } } @keyframes spin { to { transform: rotate(1turn) } }</style><body style="margin:0"><div style="height:400px;background:#ff0000;animation:in 2s linear both"></div><div style="width:20px;height:20px;background:#000;animation:spin 1s linear infinite"></div></body>');
+      // Entrances the page starts itself after it has loaded (issue 46): a fade a timer starts, opacity a script tweens
+      // frame by frame (getAnimations doesn't see it), a fade that starts when the one before it ends, and a script that
+      // changes the page every frame and never stops.
+      const BOX = '<div id="b" style="height:400px;background:#ff0000;opacity:0"></div>';
+      if (path === "/timer-fade") return html(`${BOX}<script>setTimeout(() => { const b = document.getElementById("b"); b.style.transition = "opacity .6s linear"; b.style.opacity = "1"; }, 800);</script>`);
+      if (path === "/tweened") return html(`${BOX}<script>const t0 = performance.now(); const f = () => { const p = Math.min(1, (performance.now() - t0) / 1500); document.getElementById("b").style.opacity = String(p); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);</script>`);
+      if (path === "/staggered") return html('<style>@keyframes in { from { opacity: 0 } to { opacity: 1 } }</style><div id="a" style="height:10px;background:#000;animation:in 2s linear both"></div><div id="c" style="height:400px;background:#ff0000;opacity:0"></div><script>document.getElementById("a").addEventListener("animationend", () => { document.getElementById("c").style.animation = "in 1s linear both"; });</script>');
+      if (path === "/restless") return html('<div id="b" style="height:400px;background:#ff0000"></div><script>let n = 0; const f = () => { document.getElementById("b").dataset.frame = String(n++); requestAnimationFrame(f); }; requestAnimationFrame(f);</script>');
       // Sent to /ar by the browser's language, as an app with a language picker in its address may do.
       if (path === "/by-language") return html('<h1>Home</h1><script>if ([navigator.language, Intl.DateTimeFormat().resolvedOptions().locale].some((l) => l.startsWith("ar"))) history.replaceState(null, "", "/ar");</script>');
       if (INNER_PAGES[path]) return html(INNER_PAGES[path]!);
@@ -407,6 +415,34 @@ describe.skipIf(!browser)("a page that fades in (needs Chrome, Edge or Chromium)
     expect(pixel(new Uint8Array(readFileSync(join(out, "fade-in.mobile.png"))), 195, 200)).toEqual([255, 0, 0, 255]);
     expect(Date.now() - started).toBeLessThan(30_000);
   }, 60_000);
+});
+
+describe.skipIf(!browser)("a page that starts its entrance after it has loaded (issue 46; needs Chrome, Edge or Chromium)", () => {
+  const PHONE = [{ name: "mobile" as const, width: 390, height: 844, scale: 1, mobile: true }];
+  for (const [route, what] of [["/timer-fade", "a fade a timer starts"], ["/tweened", "opacity a script tweens frame by frame"], ["/staggered", "a fade that starts when the one before it ends"]] as const) {
+    test(`is captured once it has settled, not blank partway in: ${what}`, async () => {
+      const out = tempDir("motif-shots-");
+      await captureScreens({ browserPath: browser!.path, baseUrl: `http://localhost:${server.port}`, routes: [route], outDir: out, viewports: PHONE, appScheme: "light" });
+      expect(pixel(new Uint8Array(readFileSync(join(out, `${route.slice(1)}.mobile.png`))), 195, 200)).toEqual([255, 0, 0, 255]);
+    }, 60_000);
+  }
+  test("a page that changes every frame and never stops is captured once the wait's limit is up, and only its first look waits", async () => {
+    // Against a still page captured the same way, so a slow machine's own time cancels out. Six looks (three phone sizes,
+    // light and dark): the first waits about SETTLE_MAX_MS - SETTLE_QUIET_MS longer and learns the element that never
+    // stops; the other five don't wait for it (PR 50's CI: waiting at every look made an audit test five times slower).
+    const SIZES = [390, 360, 430].map((width) => ({ name: "mobile" as const, file: `mobile-${width}`, width, height: 844, scale: 1, mobile: true }));
+    const time = async (route: string) => {
+      const started = Date.now();
+      const { routes } = await captureScreens({ browserPath: browser!.path, baseUrl: `http://localhost:${server.port}`, routes: [route], outDir: tempDir("motif-shots-"), viewports: SIZES, appScheme: "light" });
+      expect(routes[0]!.shots).toHaveLength(6);
+      return Date.now() - started;
+    };
+    const still = await time("/sign-in");
+    const restless = await time("/restless");
+    // One limit's wait, less a second for a slow machine's browser start; waiting at every look would be about six.
+    expect(restless - still).toBeGreaterThan(SETTLE_MAX_MS - SETTLE_QUIET_MS - 1000);
+    expect(restless - still).toBeLessThan(2 * SETTLE_MAX_MS);
+  }, 120_000);
 });
 
 describe.skipIf(!browser)("bars fixed or stuck to the bottom of the screen (needs Chrome, Edge or Chromium)", () => {

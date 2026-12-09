@@ -298,10 +298,55 @@ const INNER_TO_FULL = `(() => {
 })()`;
 const INNER_BACK = `(() => { const s = window.__motifInner; if (s) { for (const [el, css] of s.styles) el.style.cssText = css; s.box.scrollTop = s.scrolled; } delete window.__motifInner; return true; })()`;
 /**
- * Waits, at most three seconds, for the page's animations that end (a fade-in: Motion keeps opacity animations under
- * reduced motion) to finish, so a screenshot doesn't catch a screen partway in. Endless ones (a spinner) aren't waited for.
+ * Waits for the page to settle before a screenshot, so it doesn't catch a screen before or partway through its entrance
+ * (issue 46): until the page has gone SETTLE_QUIET_MS with nothing in it changing (an element added or removed, an
+ * attribute or a text changed: a style a script tweens frame by frame, content mounted by a timer) and no animation that
+ * ends still running (a fade-in, a delayed or staggered one: Motion keeps opacity animations under reduced motion), at
+ * most SETTLE_MAX_MS. Endless animations (a spinner) aren't waited for; a page that keeps changing is captured as it is
+ * when the time is up. Content that first appears after the page has been still that long isn't waited for.
+ *
+ * A script's endless loop (a shimmer or a React Native Animated loop writing a style every frame) can't be told from an
+ * entrance until it fails to stop, so the first look at a route pays SETTLE_MAX_MS for it: the elements still changing
+ * then are returned, by their place in the page, and the route's later looks pass them in `restless` and don't wait for
+ * them (PR 50's CI: an audit test's twenty-odd looks at a page with one went from 25 s to over 120 s).
  */
-const ENTRANCES_DONE = `Promise.race([Promise.all(document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]).then(() => true)`;
+export const SETTLE_QUIET_MS = 600;
+export const SETTLE_MAX_MS = 5000;
+const settled = (restless: string[]) => `new Promise((resolve) => {
+  const skip = new Set(${JSON.stringify(restless)});
+  const place = (node) => {
+    const path = [];
+    for (let el = node.nodeType === 1 ? node : node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      let i = 0;
+      for (let s = el.previousElementSibling; s; s = s.previousElementSibling) i++;
+      path.push(el.tagName + i);
+    }
+    return path.reverse().join("/");
+  };
+  const start = performance.now();
+  let last = start;
+  const recent = new Map();
+  const seen = new MutationObserver((records) => {
+    const now = performance.now();
+    for (const r of records) {
+      const at = place(r.target);
+      if (skip.has(at)) continue;
+      recent.set(at, now);
+      last = now;
+    }
+  });
+  seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  const tick = () => {
+    const now = performance.now();
+    if (document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime))) last = now;
+    if (now - last >= ${SETTLE_QUIET_MS}) { seen.disconnect(); resolve([]); }
+    else if (now - start >= ${SETTLE_MAX_MS}) {
+      seen.disconnect();
+      resolve([...recent].filter(([, t]) => now - t < ${SETTLE_QUIET_MS}).map(([at]) => at));
+    } else setTimeout(tick, 50);
+  };
+  tick();
+})`;
 // A shot longer than the screen leaves a bar fixed or stuck to the bottom of the screen where the first screen ends,
 // across the middle of the page (v1 Test A: a phone's tab bar with the list running on below it), and a sidebar the
 // height of the screen stopping there (v1 Test A: a desktop app's navigation). For the shot, a bar is drawn where
@@ -449,6 +494,8 @@ export async function captureScreens(opts: CaptureOptions): Promise<{ routes: Ro
 
       const answer = await probe(url, timeoutMs);
       const result: RouteResult = { route, url, status: answer.status, shots: [] };
+      // Elements an earlier look at this route found changing without end: later looks don't wait for them.
+      const restless = new Set<string>();
       if (answer.finalUrl !== url) result.finalUrl = answer.finalUrl;
       results.push(result);
       if (answer.status === 0) {
@@ -552,7 +599,9 @@ export async function captureScreens(opts: CaptureOptions): Promise<{ routes: Ro
                     if (!stuck) await page.waitForQuiet(300, 5000);
                   }
                   await Bun.sleep(settleMs);
-                  await page.evaluate(ENTRANCES_DONE);
+                  // The quiet time starts after the pause, not alongside it: a page's timer that starts its entrance
+                  // 0.8 s after load (the test's) is then caught by 0.5 s, not by 0.1 s.
+                  for (const at of await page.evaluate<string[]>(settled([...restless]))) restless.add(at);
                   const thrown = page.takeErrors();
                   if (thrown.length > 0 || loadErrors.length > 0) {
                     addErrors(tagNew(thrown));
