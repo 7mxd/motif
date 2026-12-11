@@ -1831,3 +1831,23 @@ describe("a tonal button on a light primary is a dark fill (2.0 evals, decision 
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "waitlist", "meetup", "run", "trail", "sunny"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a schedule's calendar tile is soft but on the person's own item (2.0 evals, decision 0043)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const RULE = "The tile is a soft marker, not a block of the brand colour: on an ordinary card it is a `brand-soft` ground with the day and date in `brand`'s deep shade, as large as before, so the date still leads but the row's action stays the loudest thing on the card. Only the person's own item fills its tile in `brand`, so the tile still shows on that card's tinted ground, and an off item's is greyed. A solid tile on every card is a column of heavy blocks that competes with the buttons and hides which item is the person's own.";
+  const CARD = "The tile is soft (`brand-soft`) on every card but the person's own, whose tile alone is filled.";
+  const QUESTION = "In a schedule, is every calendar tile a solid block of the brand colour, rather than soft on every card but the person's own?";
+
+  test("the schedule rule, the card entry and both look passes say it", () => {
+    expect(line(character, "**A schedule reads by day and time.**")).toContain(RULE);
+    expect(line(read("library/cards/item-card.md"), "**An item that happens at a time**")).toContain(CARD);
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes(QUESTION)}`).toBe(`${f}: true`);
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [RULE, CARD, QUESTION].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "waitlist", "meetup", "run", "trail", "sunny", "orange"]) expect(text).not.toContain(name);
+  });
+});
