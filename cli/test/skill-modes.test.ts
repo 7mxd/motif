@@ -1851,3 +1851,29 @@ describe("a schedule's calendar tile is soft but on the person's own item (2.0 e
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "waitlist", "meetup", "run", "trail", "sunny", "orange"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a brand the brief calls bright stays bright (2.0 evals, decision 0044)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const RULE = "When the brief calls its colour bright, vivid or electric, whatever the hue, keep `brand` at that brightness with near-black `on-brand` text in a heavy weight: deepened until white text fits, the colour reads muted and dull beside the one the brief promised, and people miss its energy at a glance. A brand kept bright is a light brand everywhere in this guide, as a yellow is: its buttons are that same hue with near-black text, on a light page, and its band ends above the action.";
+  const HERO = "(a clear yellow or amber, or any brand the brief calls bright, vivid or electric) keeps the page light";
+  const QUESTION = "When the brief calls its colour bright, vivid or electric, is `brand` deepened until white text fits it, rather than kept that bright with near-black text?";
+
+  test("the on-brand rule, the brand and band rules, the landing hero and both look passes say it", () => {
+    expect(line(character, "- `on-brand`:")).toContain(RULE);
+    expect(line(character, "- `brand`:")).toContain("or any brand kept bright (see `on-brand`), is the exception here too");
+    expect(line(character, "On a `brand` band, the main button")).toContain("(a clear yellow or amber, or any brand kept bright) puts no button on its band");
+    expect(read("library/screens/landing-hero.md")).toContain(HERO);
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes(QUESTION)}`).toBe(`${f}: true`);
+  });
+
+  test("the deep-enough rule is kept for a brief that names only the hue", () => {
+    expect(line(character, "- `on-brand`:")).toContain("that the brief names without saying how bright it is, pick `brand` deep enough that `on-brand` can be white");
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [RULE, HERO, QUESTION].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
+  });
+});
