@@ -1902,6 +1902,7 @@ describe("a schedule card's facts stand beside its tile, and a joined list heade
     for (const f of ["knowledge/character.md", "library/cards/item-card.md", ...MODES]) {
       expect(read(f)).not.toContain("the tile shares its row with the title only");
       expect(read(f)).not.toContain("start under the tile");
+      expect(read(f)).not.toContain("wrap their details differently");
     }
   });
 

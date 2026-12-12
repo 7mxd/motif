@@ -11,7 +11,7 @@ Four kinds of evidence, strongest first. A rule counts as **supported** when tes
 1. **User tests and studies.** Baymard's tests are of shops and Penzo's of forms, so they apply here by analogy.
 2. **Published design systems and guidance.** US government (USWDS), European Commission (ECL), University of St Andrews, University of Maryland, Nielsen Norman Group, WCAG.
 3. **19 apps,** from their App Store screenshots: Luma, Eventbrite, Meetup, Dice, RA Guide, Songkick, Bandsintown, Ticketmaster, Partiful, Mindbody, ClassPass, Heja, Playtomic, Barry's, Virgin Active, Fantastical, Google Calendar, Apple Sports, Outlook.
-4. **27 Pinterest pins** coded from about 100 viewed over six searches on 2026-12-13. Pin addresses were not saved, so this count cannot be re-checked pin by pin. Several are mockups.
+4. **27 Pinterest pins** coded from about 100 viewed on 2026-12-13 over six searches: "event schedule list mobile app ui", "fitness class booking schedule app ui", "class timetable app ui design", "running club app ui events", "my bookings list mobile app ui" and "cancelled booking card ui". Pin addresses were not saved, so this count cannot be re-checked pin by pin. Several are mockups.
 
 Reddit could not be read: the tools available block it. Nothing here comes from it.
 
@@ -22,7 +22,7 @@ Reddit could not be read: the tools available block it. Nothing here comes from 
 | Where do the facts go when a date tile leads? | Beside it, under the title. USWDS's collection with a calendar date puts the heading, text and details in one column beside the date at every width [1]. Of 5 apps with a start tile, 4 do this and none puts the facts under it; of 15 pins, 12 do and none puts them under | Published, and common |
 | Should facts share a line? | Baymard's tests found run-together details hard to tell apart [2]. St Andrews gives the date, time and place a full line each, with an icon [3] | Tested (shops), published |
 | Does a straight start edge help? | Eye tracking of forms [4] and of pages [5] favours it | Indirect |
-| May a long place name be cut? | Maryland's event list is built to "prevent truncating content" [6] | Published |
+| May a long place name be cut? | No source covers place names. Maryland's event list must not cut content when the page is zoomed or resized [6], which points the same way | Indirect |
 | How wide is the tile? | USWDS: one width on every item, 64 px on a phone, with 4 px of padding round its lines [1] | Published |
 | How is a cancelled item shown? | By a word. St Andrews requires a "Cancelled" tag [3] ECL's label guidance names "Cancelled" for an events list, and its date block has a cancelled state with no line through [7]. All 4 cancelled pins carry the word and none is struck through | Published, and common |
 | Does a line through a name say "cancelled"? | Not on its own. One pin uses it for something done, and one app for a time slot that is taken. At default settings 4 of 5 screen readers tested don't announce the `s` element [8] | Published test, few examples |
@@ -32,7 +32,7 @@ Reddit could not be read: the tools available block it. Nothing here comes from 
 ## Decision
 
 1. **A schedule card's title, status and facts stand in one column beside its tile,** on a phone as on a desktop. The count with its bar, a notice and the action row stay under the tile at the card's full width.
-2. **The place has a line of its own and is never cut.** A long one wraps inside that column. Distance and pace share the next line, each with its icon.
+2. **The place has a line of its own and is never cut.** A long one wraps inside that column. Distance and pace share the next line, each with its icon: the icons follow St Andrews' listing, and sharing a line is Motif's older rule, kept so cards stay short. Baymard's finding is why the two must not read as one string.
 3. **The tile has one width on every card,** as wide as its longest line plus at least `space.1` on every side. 0045's run drew a fixed 64 px tile with no padding round three lines.
 4. **An off item is still never struck through.** The reason "hard to read" had no source and is replaced: the badge says it in a word, the line has other meanings, and most screen readers skip it.
 5. **0045 is withdrawn.** No rule or look pass asks for the joined header. It is not flagged as a seam either, as no source says it is one. 0020's rule on every other band stands.
