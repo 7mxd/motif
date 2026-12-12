@@ -1,7 +1,7 @@
 # 0044 — A brand the brief calls bright stays bright
 
 - Date: 2026-12-11
-- Status: Proposed, untested (UX calls are delegated to the maintainer). Narrows the deep-brand rule from the 2026-10-28 skill change (f9070f2) and extends the light-brand path of 0022 beyond yellow.
+- Status: Accepted after a blind owner re-vote on 2026-12-12 (see Result); one brief, one run. Narrows the deep-brand rule from the 2026-10-28 skill change (f9070f2) and extends the light-brand path of 0022 beyond yellow.
 - Context: Test A owner votes on one running-club brief whose brand is given as "a bright orange". Across runs 20261202-203301 and 20261210-144103 the owner picked Motif's sign-in 4 of 4, but the other build's welcome 3 of 4 and its home 3 of 4 (one tie). The AI judges picked Motif on the welcome and home pairs the owner gave to the other build, so they cannot confirm a fix here.
 
 ## What the run shows
@@ -37,4 +37,18 @@ Owner votes carry no reasons, so any cause given for them is inferred. Colour do
 ## Consequences
 
 - Files: `skill/knowledge/character.md`, `skill/library/screens/landing-hero.md`, `skill/modes/init.md`, `skill/modes/feature.md`. Tests: the last block of `cli/test/skill-modes.test.ts`.
-- To be measured in a rerun of this brief only (Motif and the other build), judged by the owner's blind votes. If the owner still picks the other build's welcome, revert point 1 and record the result here.
+
+## Result
+
+Run 20261211-235441, this brief only, judged blind by the owner. Motif's `brand` came out as #FF7A21 with near-black text.
+
+| Screen | Before (2 and 10 Dec, 4 pairs each) | This run (2 pairs each) |
+|---|---|---|
+| Welcome | Motif 1, other 3 | Motif 2 |
+| Sign-in | Motif 4 | Motif 2 |
+| Home | other 3, tie 1 | phone: other; desktop: tie |
+
+- The welcome went from mostly lost to won on both sizes, so the change stays.
+- It is a small sample, and both apps were built afresh, so layout and drawing changed along with the colour. All five of the owner's decided picks were also the left-hand screen, and Motif was on the left in five of the six pairs; the earlier two runs show no left lean (27 left, 25 right).
+- The home did not improve. Both builds now use a bright orange with near-black labels, so button colour does not explain the home losses. Their cause is still open.
+- The AI judges went the other way: Motif in 3 of 6 pairs, down from 5 of 6 in each earlier run, and the other build in 1. The pairs they no longer give to Motif are the phone welcome (split), the phone home (split) and the desktop home (lost). That is under Test A's bar (at least 70% and at most 15%), so this run's Test A reads FAIL. The owner's picks are 4 of 6, up from 3 of 6 and 2 of 6.
