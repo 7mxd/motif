@@ -1856,14 +1856,14 @@ describe("a brand the brief calls bright stays bright (2.0 evals, decision 0044)
   const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
   const character = read("knowledge/character.md");
   const MODES = ["modes/init.md", "modes/feature.md"];
-  const RULE = "When the brief calls its colour bright, vivid or electric, whatever the hue, keep `brand` at that brightness with near-black `on-brand` text in a heavy weight: deepened until white text fits, the colour reads muted and dull beside the one the brief promised, and people miss its energy at a glance. A brand kept bright is a light brand everywhere in this guide, as a yellow is: its buttons are that same hue with near-black text, on a light page, and its band ends above the action.";
-  const HERO = "(a clear yellow or amber, or any brand the brief calls bright, vivid or electric) keeps the page light";
-  const QUESTION = "When the brief calls its colour bright, vivid or electric, is `brand` deepened until white text fits it, rather than kept that bright with near-black text?";
+  const RULE = "When the brief calls its colour bright, vivid or electric, whatever the hue, keep `brand` at that brightness and let contrast pick the text: white where it reaches 4.5:1 on that colour as it stands (many blues and purples), otherwise near-black `on-brand` text in a heavy weight. Deepened until white text fits, the colour reads muted and dull beside the one the brief promised, and people miss its energy at a glance. A bright brand that takes near-black text is a light brand everywhere in this guide, as a yellow is: its buttons are that same hue with near-black text, on a light page, and its band ends above the action.";
+  const HERO = "(a clear yellow or amber, or any bright brand that takes near-black text) keeps the page light";
+  const QUESTION = "When the brief calls its colour bright, vivid or electric, is `brand` deepened until white text fits it, rather than kept that bright with whichever text, white or near-black, passes on it?";
 
   test("the on-brand rule, the brand and band rules, the landing hero and both look passes say it", () => {
     expect(line(character, "- `on-brand`:")).toContain(RULE);
-    expect(line(character, "- `brand`:")).toContain("or any brand kept bright (see `on-brand`), is the exception here too");
-    expect(line(character, "On a `brand` band, the main button")).toContain("(a clear yellow or amber, or any brand kept bright) puts no button on its band");
+    expect(line(character, "- `brand`:")).toContain("or any bright brand that takes near-black text (see `on-brand`), is the exception here too");
+    expect(line(character, "On a `brand` band, the main button")).toContain("(a clear yellow or amber, or any bright brand that takes near-black text) puts no button on its band");
     expect(read("library/screens/landing-hero.md")).toContain(HERO);
     for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes(QUESTION)}`).toBe(`${f}: true`);
   });

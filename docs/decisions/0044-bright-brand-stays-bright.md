@@ -24,8 +24,8 @@ Owner votes carry no reasons, so any cause given for them is inferred. Colour do
 
 ## Decision
 
-1. When the brief calls its colour bright, vivid or electric, whatever the hue, `brand` keeps that brightness with near-black `on-brand` text in a heavy weight. A brief that names only the hue keeps the deep-enough-for-white rule.
-2. A brand kept bright is a light brand, as a yellow already is (0022): its buttons are its own hue with near-black labels on a light page, and its band ends above the action.
+1. When the brief calls its colour bright, vivid or electric, whatever the hue, `brand` keeps that brightness and contrast picks its text: white where it reaches 4.5:1 on the colour as it stands, otherwise near-black in a heavy weight. A brief that names only the hue keeps the deep-enough-for-white rule.
+2. A bright brand that takes near-black text is a light brand, as a yellow already is (0022): its buttons are its own hue with near-black labels on a light page, and its band ends above the action.
 3. Said in `character.md` (`brand`, `on-brand`, the band's button), in the landing hero, and as a look-pass question in init and feature. No new line names a test brief or its content.
 
 ## Not changed, and why
@@ -51,4 +51,8 @@ Run 20261211-235441, this brief only, judged blind by the owner. Motif's `brand`
 - The welcome went from mostly lost to won on both sizes, so the change stays.
 - It is a small sample, and both apps were built afresh, so layout and drawing changed along with the colour. All five of the owner's decided picks were also the left-hand screen, and Motif was on the left in five of the six pairs; the earlier two runs show no left lean (27 left, 25 right).
 - The home did not improve. Both builds now use a bright orange with near-black labels, so button colour does not explain the home losses. Their cause is still open.
-- The AI judges went the other way: Motif in 3 of 6 pairs, down from 5 of 6 in each earlier run, and the other build in 1. The pairs they no longer give to Motif are the phone welcome (split), the phone home (split) and the desktop home (lost). That is under Test A's bar (at least 70% and at most 15%), so this run's Test A reads FAIL. The owner's picks are 4 of 6, up from 3 of 6 and 2 of 6.
+- The AI judges went the other way: Motif in 3 of 6 pairs, down from 5 of 6 in each earlier run, and the other build in 1. They split on the phone welcome, which both earlier runs gave to Motif, and on the phone home (already split on 10 Dec), and gave the desktop home to the other build (as on 2 Dec). That is under Test A's bar (at least 70% and at most 15%), so this run's Test A reads FAIL. The owner's picks are 4 of 6, up from 3 of 6 and 2 of 6.
+
+## Narrowed after the run
+
+The run used the first wording (60a6745), which asked for near-black text on any bright brand. That is wrong for many blues, purples and reds: near-black on #1F5EFF is 3.3:1 and on #7C3AED 3.0:1, both under AA, while white on them is 5.1:1 and 5.7:1. So contrast now picks the text. The measured orange takes the same path as before (white 2.6:1, near-black 6.5:1 on #FF7A21), but the new wording itself, and any bright hue other than orange, has not been measured.
