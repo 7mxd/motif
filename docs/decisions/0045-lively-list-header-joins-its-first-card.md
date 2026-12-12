@@ -1,7 +1,7 @@
 # 0045 — A lively list's first card joins its header band
 
 - Date: 2026-12-12
-- Status: Proposed; measured on 2026-12-12 with no owner win on a list screen (see Measured below). Keeping or dropping it is the owner's call. Amends point 7 of 0020 (a band ends cleanly) for one case.
+- Status: Withdrawn by 0046 (2026-12-13): it rested on one person's comment, no source supports it, and it was measured on 2026-12-12 with no owner win on a list screen (see Measured below). It had amended point 7 of 0020 (a band ends cleanly) for one case.
 - Context: Motif's dated-list homes have not won an owner vote: 0 of 10 pairs across runs 20261202-203301, 20261210-144103 and 20261211-235441 (other build 6, about the same 4). 0043 (calendar tiles) and 0044 (bright brand) did not change that. Asked what made them pick the other phone home in the last run, the owner answered "Overall look" and circled its header: a brand-coloured band with rounded lower corners and the first card sitting over its edge.
 
 ## What the screenshots show

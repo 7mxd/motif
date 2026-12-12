@@ -838,9 +838,9 @@ describe("list screens: item states, card text, the header and given content (2.
     expect(line(read("knowledge/ux-patterns/lists-feeds.md"), "state shows on its whole card")).toContain("(../character.md#working-screens)");
   });
 
-  test("a card's facts are body size at the card's full width, and its picture stays short", () => {
+  test("a card's facts are body size beside its calendar tile (moved there by 0046), and its picture stays short", () => {
     expect(missingFrom(line(character, "**Small grey text is rare.**"), ["the facts people decide by", "are `body`", "`label` is for chips"])).toEqual([]);
-    expect(missingFrom(line(character, "**A schedule reads by day and time.**"), ["On a phone the tile shares its row with the title only", "at the card's full width"])).toEqual([]);
+    expect(missingFrom(line(character, "**A schedule reads by day and time.**"), ["The title, the status and the facts stand in one column beside the tile, each starting at the title's start edge, on a phone as on a desktop", "a place name too long for one line takes a second one, in that column"])).toEqual([]);
     const picture = line(character, "The picture never squeezes the text");
     expect(missingFrom(picture, ["about 16:5", "a quarter of the card at most"])).toEqual([]);
     expect(picture).not.toContain("on the banner's corner");
@@ -1272,7 +1272,7 @@ describe("an off item's readable name, a keep that stays an icon, a short card a
 
   test("an item that is off keeps its name readable, never struck through, in character and the item card", () => {
     const state = line(character, "**An item's state shows on its whole card.**");
-    expect(outOfOrder(state, ["An item that is off", "its title in `text-secondary` and never struck through", "hard to read", "its tile or picture greyed", "no button"])).toBeNull();
+    expect(outOfOrder(state, ["An item that is off", "its title in `text-secondary` and never struck through", "its badge says it in a word", "can also mean done or sold out, and most screen readers don't announce it", "its tile or picture greyed", "no button"])).toBeNull();
     expect(state).not.toContain("struck through in `text-secondary`");
     const closed = line(itemCard, "- **Closed or off:**");
     expect(closed).toContain("its title in `text-secondary` and never struck through");
@@ -1878,31 +1878,51 @@ describe("a brand the brief calls bright stays bright (2.0 evals, decision 0044)
   });
 });
 
-describe("a lively list's first card joins its header band (2.0 evals, decision 0045)", () => {
+describe("a schedule card's facts stand beside its tile, and a joined list header is allowed but never asked for (research, decision 0046)", () => {
   const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
   const character = read("knowledge/character.md");
   const MODES = ["modes/init.md", "modes/feature.md"];
-  const LIVELY = "For playful, friendly or energetic briefs the dial reaches these screens too";
-  const RULE = "When the list's first card comes straight after a band in `brand` or `brand-soft`, with no filter or button between them, the two join, on a phone and a desktop alike: the band ends in rounded lower corners (`radius.lg`), and the top of the card (`space.8`, 32 px) sits over the band's lower edge, with the band showing on both sides. A schedule's first day heading goes on the band, in `on-brand` on a `brand` one, right above the card. In a grid the whole first row rises, and a side column starts on the same line. The band is that much taller, outside the fifth, and keeps its own text clear of the card; a card that is the person's own takes a `surface` ground here, its tile or leading edge filled in `brand`, so it doesn't blend into the band; and a button that would reach the band means the card rises less. When a filter or a button comes between them, or the band is a wash, the band ends flat and the list starts under it.";
-  const EXCEPTION = "The one list header that meets the screen's edge with rounded lower corners is a playful, friendly or energetic brief's with its first card over that edge ([working screens](#working-screens)): the card ties the two together, and the same band with nothing over it keeps its square corners.";
-  const QUESTION = "On a playful, friendly or energetic brief, does a list's header band in `brand` or `brand-soft` end in a flat line with the first card straight under it, rather than in rounded lower corners with the top of that card over them (an overlap that is meant)?";
-  const KEEP = "An existing app whose own headers end flat keeps them.";
+  const SCHEDULE = "**A schedule reads by day and time.**";
+  const ORDER = "then the facts at `body` size and shown in full, the place on a line of its own and the distance and pace on the next, and the action at the end";
+  const COLUMN = "The title, the status and the facts stand in one column beside the tile, each starting at the title's start edge, on a phone as on a desktop, so every fact is found in the same place on every card; only a count with its bar, a notice, and the last line with the action go under the tile at the card's full width. The tile is the same width on every card, only as wide as its longest line and a little padding (`space.1` at least on every side), so that column keeps its room, and a place name too long for one line takes a second one, in that column.";
+  const FIGURES = "The distance and the pace share that one line, each led by its own small icon so the two don't read as one string, with a level beside them as its colour-coded chip (on a line under them, on every card, when it doesn't fit)";
+  const CARD = "Its facts stand beside the tile under the title, never under the tile.";
+  const QUESTION = "Do a schedule card's facts stand in one column beside the tile, starting where the title does, with the place on a line of its own and never cut?";
+  const OFF = "never struck through (its badge says it in a word; a line through a name can also mean done or sold out, and most screen readers don't announce it; and the ground, the greyed picture and the missing button already say it is off)";
+  const EXCEPTION = "A list header whose first card sits over its rounded lower corners is not a seam, since the card ties the two together, but nothing in this guide asks for that shape, and the same band with nothing over it keeps its square corners.";
 
-  test("the working-screens rule, its exception and both look passes say it", () => {
-    expect(line(character, LIVELY)).toContain(RULE);
-    expect(line(character, "**A band ends cleanly.**")).toContain(EXCEPTION);
-    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes(QUESTION)}`).toBe(`${f}: true`);
-    expect(line(read("modes/feature.md"), "**Covered or cut.**")).toContain(KEEP);
-    expect(read("knowledge/anti-patterns.md")).toContain("rounded corners on full-width sections (except a [list header joined to its first card](character.md#working-screens)).");
+  test("the schedule rule, the card entry and both look passes put the facts beside the tile", () => {
+    const rule = line(character, SCHEDULE);
+    for (const part of [ORDER, COLUMN, FIGURES]) expect(rule).toContain(part);
+    expect(line(read("library/cards/item-card.md"), "**An item that happens at a time**")).toContain(CARD);
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes(QUESTION)}`).toBe(`${f}: true`);
   });
 
-  test("a rounded band with nothing over its edge is still a seam, and the phone height cap stays", () => {
-    expect(line(character, "**A band ends cleanly.**")).toContain("rounded corners that touch the screen's edge, and a wash that stops in a line beside a button or halfway down a group, show as a seam.");
-    expect(line(character, LIVELY)).toContain("about a fifth of the screen at most");
+  test("nothing still sends a schedule's facts under its tile", () => {
+    for (const f of ["knowledge/character.md", "library/cards/item-card.md", ...MODES]) {
+      expect(read(f)).not.toContain("the tile shares its row with the title only");
+      expect(read(f)).not.toContain("start under the tile");
+    }
+  });
+
+  test("an off item is still never struck through, for reasons a source backs", () => {
+    expect(line(character, "**An item's state shows on its whole card.**")).toContain(OFF);
+    expect(character).not.toContain("a line through the name makes it hard to read");
+  });
+
+  test("a list header joined to its first card is not flagged, and no rule or look pass asks for it (0045 withdrawn)", () => {
+    const seam = line(character, "**A band ends cleanly.**");
+    expect(seam).toContain("rounded corners that touch the screen's edge, and a wash that stops in a line beside a button or halfway down a group, show as a seam.");
+    expect(seam).toContain(EXCEPTION);
+    expect(read("knowledge/anti-patterns.md")).toContain("rounded corners on full-width sections (except a [list header joined to its first card](character.md#slips-that-undo-it)).");
+    const lively = line(character, "For playful, friendly or energetic briefs the dial reaches these screens too");
+    expect(lively).toContain("about a fifth of the screen at most");
+    expect(lively).not.toContain("the two join");
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes("end in a flat line with the first card straight under it")}`).toBe(`${f}: false`);
   });
 
   test("none of the new lines names a test brief or its content", () => {
-    const text = [RULE, EXCEPTION, QUESTION, KEEP].join("\n");
+    const text = [ORDER, COLUMN, FIGURES, CARD, QUESTION, OFF, EXCEPTION].join("\n");
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
   });
 });
