@@ -38,7 +38,7 @@ Each pattern has three parts: what it **looks like**, **why it hurts**, and what
 
 ### Over-rounded everything
 
-- **Looks like:** pill-shaped buttons and inputs, cards with huge corner radii, rounded corners on full-width sections.
+- **Looks like:** pill-shaped buttons and inputs, cards with huge corner radii, rounded corners on full-width sections (except a [list header joined to its first card](character.md#working-screens)).
 - **Why it hurts:** one radius for every size makes small things look swollen and big things look soft; nested elements end up with mismatched curves.
 - **Instead:** the radius roles by size (`radius.sm` for small controls up to `radius.lg` for cards and sheets), and `radius.full` only for pills, avatars and toggles the guide calls for.
 

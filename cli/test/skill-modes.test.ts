@@ -1877,3 +1877,32 @@ describe("a brand the brief calls bright stays bright (2.0 evals, decision 0044)
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a lively list's first card joins its header band (2.0 evals, decision 0045)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const LIVELY = "For playful, friendly or energetic briefs the dial reaches these screens too";
+  const RULE = "When the list's first card comes straight after a band in `brand` or `brand-soft`, with no filter or button between them, the two join, on a phone and a desktop alike: the band ends in rounded lower corners (`radius.lg`), and the top of the card (`space.8`, 32 px) sits over the band's lower edge, with the band showing on both sides. A schedule's first day heading goes on the band, in `on-brand` on a `brand` one, right above the card. In a grid the whole first row rises, and a side column starts on the same line. The band is that much taller, outside the fifth, and keeps its own text clear of the card; a card that is the person's own takes a `surface` ground here, its tile or leading edge filled in `brand`, so it doesn't blend into the band; and a button that would reach the band means the card rises less. When a filter or a button comes between them, or the band is a wash, the band ends flat and the list starts under it.";
+  const EXCEPTION = "The one list header that meets the screen's edge with rounded lower corners is a playful, friendly or energetic brief's with its first card over that edge ([working screens](#working-screens)): the card ties the two together, and the same band with nothing over it keeps its square corners.";
+  const QUESTION = "On a playful, friendly or energetic brief, does a list's header band in `brand` or `brand-soft` end in a flat line with the first card straight under it, rather than in rounded lower corners with the top of that card over them (an overlap that is meant)?";
+  const KEEP = "An existing app whose own headers end flat keeps them.";
+
+  test("the working-screens rule, its exception and both look passes say it", () => {
+    expect(line(character, LIVELY)).toContain(RULE);
+    expect(line(character, "**A band ends cleanly.**")).toContain(EXCEPTION);
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Covered or cut.**").includes(QUESTION)}`).toBe(`${f}: true`);
+    expect(line(read("modes/feature.md"), "**Covered or cut.**")).toContain(KEEP);
+    expect(read("knowledge/anti-patterns.md")).toContain("rounded corners on full-width sections (except a [list header joined to its first card](character.md#working-screens)).");
+  });
+
+  test("a rounded band with nothing over its edge is still a seam, and the phone height cap stays", () => {
+    expect(line(character, "**A band ends cleanly.**")).toContain("rounded corners that touch the screen's edge, and a wash that stops in a line beside a button or halfway down a group, show as a seam.");
+    expect(line(character, LIVELY)).toContain("about a fifth of the screen at most");
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [RULE, EXCEPTION, QUESTION, KEEP].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
+  });
+});
