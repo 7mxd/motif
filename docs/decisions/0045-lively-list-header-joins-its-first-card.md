@@ -1,7 +1,7 @@
 # 0045 — A lively list's first card joins its header band
 
 - Date: 2026-12-12
-- Status: Proposed; approved by the owner as wording, not measured. Needs a rerun with a blind owner vote. Amends point 7 of 0020 (a band ends cleanly) for one case.
+- Status: Proposed; measured on 2026-12-12 with no owner win on a list screen (see Measured below). Keeping or dropping it is the owner's call. Amends point 7 of 0020 (a band ends cleanly) for one case.
 - Context: Motif's dated-list homes have not won an owner vote: 0 of 10 pairs across runs 20261202-203301, 20261210-144103 and 20261211-235441 (other build 6, about the same 4). 0043 (calendar tiles) and 0044 (bright brand) did not change that. Asked what made them pick the other phone home in the last run, the owner answered "Overall look" and circled its header: a brand-coloured band with rounded lower corners and the first card sitting over its edge.
 
 ## What the screenshots show
@@ -35,3 +35,21 @@ This does not explain every loss. In 3 of the 6 (Stride on 2 Dec at both sizes, 
 
 - Files: `skill/knowledge/character.md`, `skill/knowledge/anti-patterns.md` (review mode would have flagged the shape), `skill/modes/init.md`, `skill/modes/feature.md`. Tests: the last block of `cli/test/skill-modes.test.ts`; the 0020 test is unchanged.
 - To settle it: Stride and Darb, Test A, with a blind owner vote. The desktop effect is the less certain one (one pick, one tie).
+
+## Measured
+
+Run 20261212-222527 on 86584b0, Stride and Darb, judged blind by the owner.
+
+| List screen | Phone | Desktop |
+|---|---|---|
+| Stride home | other | other |
+| Darb meetups | about the same | about the same |
+
+- **The header was drawn, and it did not win.** All four Motif list screens have the joined header. Motif's list homes are now at 0 of 14 (other build 8, about the same 6).
+- Neither of the other build's lists had a coloured band this time, and it still won both Stride pairs.
+- Against the pairs before it, Darb stayed at about the same, Stride's phone stayed lost and Stride's desktop went from about the same to lost. One pair is too few to say the header made it worse.
+- **Point 2 was not followed on Darb:** the person's own first card kept its `brand-soft` ground over the band instead of `surface`. `motif check` does not look for this. On Stride the card over the band was the cancelled run.
+- **A separate defect on Stride's home:** the calendar tile is a fixed 64 px square with three lines and no padding, so the weekday and the month almost touch its edges. It does not explain the losses: Darb's tile has room and only tied, and Stride's 11 Dec tile had more room and its phone home still lost.
+- The cause of the list losses is still open. The votes carry no reasons.
+
+The other screens, which this decision does not touch: sign-in went to Motif in 3 of 4 pairs (about the same 1), and the welcome in 1 of 4 (Darb's phone). Stride's welcome lost at both sizes after winning both on 11 Dec (0044). Motif's desktop welcome has almost the same layout in both runs, while the other build's went from a split orange band to a full orange screen, so a brief's result can turn on the other build alone.
