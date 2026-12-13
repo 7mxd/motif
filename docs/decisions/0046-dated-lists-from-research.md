@@ -54,6 +54,10 @@ Reddit could not be read: the tools available block it. Nothing here comes from 
   - 0024's "hard to read" → the badge's word and the two sourced reasons. "Never struck through" is still asserted as before.
   - 0045's block → the new rules are present, the old ones are gone, and the flat band, its exception and the phone height cap are still there.
 
+## Result
+
+Run 20261213-135947 (Stride and Darb, on b479825): the owner picked Motif in 9 of 12 pairs and on both phone-size list screens, the first list wins after 0 in 14; desktop lists were about the same (Stride) and lost (Darb). AI judges picked Motif in 22 of 24 judgements. Test A passed on the two briefs' average; Stride alone missed the AI bar by one desktop-list pair. What the judges faulted on the desktop lists (count bars of different widths, a wrapped "Going" line) is not about the rules above, and is left for a separate change. One run, so this supports the rules without proving them.
+
 ## Sources
 
 1. USWDS, Collection: https://designsystem.digital.gov/components/collection/ and its [styles](https://github.com/uswds/uswds/blob/develop/packages/usa-collection/src/styles/_usa-collection.scss)
