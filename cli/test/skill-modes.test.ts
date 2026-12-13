@@ -1927,3 +1927,44 @@ describe("a schedule card's facts stand beside its tile, and a joined list heade
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a desktop schedule card's bars end together, its people line never breaks badly beside the action, and a count with no bar stands with the facts (research, decision 0047)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const WIDTH = "On a desktop every card's action in such a list takes one width, the widest label's, even when one label is much longer, so each card's bar ends at the same place down the list and no card's bar is shorter because its button says less.";
+  const EXCEPTION = "A desktop card list of things people join whose count bars share the action's line is the exception: there every button takes the widest label's width, so the bars end together.";
+  const PEOPLE = "On a desktop the avatars overlap a little and the words follow straight after them, not at the facts column's edge, so the people and the action share the last line; when the words would not fit on one line there, they take two lines of even length beside the action (`text-wrap: balance`), never a single word alone on the second, and the action stays at the row's end beside them.";
+  const LONE = "On a desktop a count with no bar stands in the facts column straight after the card's other facts, never alone under the tile.";
+  const QUESTION = "On a desktop, does one card's bar end short of the others', a line beside the action leave one word alone on a line, or a count with no bar sit alone under the tile?";
+
+  test("on a desktop the list's actions share the widest label's width, so every bar ends at the same place, and the label-width rule names this exception", () => {
+    expect(line(character, "**Repeated actions keep their place and shape;")).toContain(WIDTH);
+    const label = line(character, "**A button's label is never small.**");
+    expect(label).toContain("one much longer label keeps its own width rather than stretch every button around a short word. " + EXCEPTION);
+  });
+
+  test("on a desktop the people share the action's last line, wrap to two even lines at most, and never strand one word or the action", () => {
+    const rule = line(character, "**A schedule reads by day and time.**");
+    expect(rule).toContain("share the card's last line with the action, not a row of their own. " + PEOPLE);
+    expect(rule).not.toContain("the action keeps the last line");
+  });
+
+  test("on a desktop a count with no bar is a fact in the column, not a line alone under the tile; the phone wording of that count is unchanged", () => {
+    expect(line(character, "**A schedule reads by day and time.**")).toContain(LONE);
+    expect(line(character, "**Progress never starts empty.**")).toContain("it is a line of text in its status's colour with no bar, as a lone bar on one card reads as stray.");
+  });
+
+  test("both look passes ask the three desktop questions", () => {
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes(QUESTION)}`).toBe(`${f}: true`);
+  });
+
+  test("the phone layout is unchanged", () => {
+    expect(line(character, "**Repeated actions keep their place and shape;")).toContain("On a phone card list of things people join, book or answer (events, places, offers), the card's body runs top to bottom: its facts, then a count and its bar on a line of their own as wide as the card's text, then the action on its own line across the card's full inner width, on every card");
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [WIDTH, EXCEPTION, PEOPLE, LONE, QUESTION].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club", "Going"]) expect(text).not.toContain(name);
+  });
+});
