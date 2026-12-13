@@ -1,7 +1,7 @@
 # 0047 — A desktop schedule card: bars that end together, a people line that never breaks, a count with its facts
 
 - Date: 2026-12-13
-- Status: Accepted as skill text; waiting on a Test A run of the two dated-list briefs at desktop size. Sharpens 0035's decision 3 (a desktop card's action by its count and bar) and 0046's schedule rule. The phone layout is unchanged.
+- Status: Accepted; measured by Test A run 20261213-200434 (pass on the two briefs' average). Sharpens 0035's decision 3 (a desktop card's action by its count and bar) and 0046's schedule rule. The phone layout is unchanged.
 - Context: run 20261213-135947 (commit with 0046). The phone dated lists won. At 1440 wide, two desktop lists lost pairs. The AI judges' reasons, from `a/judgements.json`, name three faults, and the screenshots confirm each one.
 
 ## What lost, and why
@@ -52,7 +52,7 @@ Same method as 0046: tested or published guidance counts as support. What produc
 
 ## Result
 
-Not run yet.
+Run 20261213-200434 (d5a56af, Stride and Darb): Test A **passed** on the two briefs' average, AI judges 92% Motif / 0% baseline, owner 67% Motif (8 of 12). On the list screens the AI judges picked Motif in all 4 pairs. The owner picked Motif on Darb's desktop list, which went to the baseline in 20261213-135947, and Stride's desktop list was about the same, as before. None of the three faults showed. Stride alone stays below the bar on the owner's votes (3 of 6), from its welcome screen at both sizes, which this decision did not touch. One drift: Stride's people took a row of their own above the bar's line rather than sharing the action's line; neither judge faulted it.
 
 ## Sources
 
