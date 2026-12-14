@@ -58,7 +58,14 @@ The owner's votes carry no reasons, so the cause below is **inferred** from the 
 
 ## Result
 
-Not yet measured.
+Run 20261214-133040 (Stride and Darb, on 30cd30d): Test A failed. AI judges 67% Motif / 8% baseline, owner 58% Motif (7 of 12 pairs).
+
+- Both Motif builds made the panel: the brand's colour on the start half holding the near-black headline, the points and the action beside it on the light page.
+- Stride's desktop welcome went to Motif with the owner and both AI judges, after the baseline won it in five of six earlier runs. This run's baseline set white text on an orange band instead of a near-black headline on a bright field, so the win is not yet shown to come from this rule.
+- Darb's desktop welcome went from a Motif win (20261213-200434) to about the same with the owner, and both AI judges picked the baseline, saying the points and the action float in a mostly empty half. That is the gap listed under evidence against; a fix would be a second change and needs its own research and vote.
+- Stride's phone welcome stayed with the baseline. Stride's home (both sizes) and Darb's desktop list lost ground on screens this rule does not touch; cause not studied.
+
+Status stays Proposed.
 
 ## Sources
 
