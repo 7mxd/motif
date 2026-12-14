@@ -1,7 +1,7 @@
 # 0049 — A light brand's desktop panel holds the drawing; the headline joins the action's column
 
 - Date: 2026-12-14
-- Status: Proposed; to be measured by a Test A run on Stride and Darb. Changes one part of [0048](0048-light-brand-desktop-welcome-panel.md): which half holds the headline. The full-height panel of the brand's colour on the start half stays.
+- Status: Rejected after Test A run 20261214-170107; the skill text and tests are back to main's. Proposed a change to one part of [0048](0048-light-brand-desktop-welcome-panel.md): which half holds the headline. The full-height panel of the brand's colour on the start half stayed.
 - Context: run 20261214-133040 measured 0048. Darb's desktop welcome went from a Motif win to "about the same" with the owner, and both AI judges picked the baseline. They said the points and the button float in a mostly empty half while the headline sits on the other panel.
 
 ## What lost
@@ -53,11 +53,11 @@ Run 20261214-170107 (aae0241, Stride and Darb, claude-opus-5-5): Test A **failed
 | Darb, desktop | about the same / BB | baseline / MM |
 | Darb, phone | Motif / MM | baseline / MM |
 
-- The AI judges now prefer Motif's Darb desktop welcome ("its big, highlighted main line leads the screen"), so the change fixed what they named in 0048.
-- The owner did not follow: neither desktop welcome won their vote, and both had won or tied under 0048. On this evidence 0049 does not fix the Stride welcome for the owner, and 0048's headline on the panel did no worse.
-- Darb's baseline changed kind between the runs (a large logo over an orange headline, the drawing in a frame), and the phone welcome, which 0049 does not touch, also moved, so part of the swing is run-to-run noise.
-
-Status stays Proposed: not adopted.
+- Both AI judges picked Motif's Darb desktop welcome, but their reasons are about the baseline (its large logo competing with a smaller orange headline), and Darb's baseline changed kind between the runs, so this is not credited to the change.
+- The Stride desktop is the closest like-for-like (white text on an orange band in both baselines): it went from a Motif win under 0048 to about the same under 0049. Darb's desktop went from about the same to the baseline.
+- **The rule reached the phone.** The Stride phone welcome under 0048 had its headline in near-black on the orange band; under 0049 the headline sits on the light page below a framed drawing. The new wording (the headline in `text-primary` on the light page) was read beyond the desktop, so the Stride phone result is not noise but a side effect. The Darb phone welcome kept its 0048 form.
+- Neither 0048 nor 0049 passed, so the skill text and tests go back to main's. Both records stay.
+- Two single-change rounds moved cells the rule did not touch, and the eval cannot hold the baseline fixed (see the limit above), so a third round would not separate the rule from the noise. A fixed-baseline option in the eval harness is the follow-up.
 
 ## Sources
 

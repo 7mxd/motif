@@ -1,7 +1,7 @@
 # 0048 — A light brand's desktop welcome: a panel of its colour holding the headline
 
 - Date: 2026-12-14
-- Status: Proposed; to be measured by a Test A run on Stride and Darb. Adds one exception to the single centred column of 0018 and 0021 (desktop only, light brands only). The phone layout, 0022's light page, 0023's label-width button and 0029's points on the page's own ground are unchanged.
+- Status: Rejected after Test A run 20261214-133040 and the follow-up 0049; the skill text and tests are back to main's. Proposed one exception to the single centred column of 0018 and 0021 (desktop only, light brands only).
 - Context: the Stride desktop welcome (`/` at 1440) lost the owner's blind vote in 5 of 6 runs. Its one win came in run 20261211-235441, where every pick was the left screen and the Motif screen was on the left. The Stride phone welcome is split 3–3.
 
 ## What lost
@@ -65,7 +65,7 @@ Run 20261214-133040 (Stride and Darb, on 30cd30d): Test A failed. AI judges 67% 
 - Darb's desktop welcome went from a Motif win (20261213-200434) to about the same with the owner, and both AI judges picked the baseline, saying the points and the action float in a mostly empty half. That is the gap listed under evidence against; a fix would be a second change and needs its own research and vote.
 - Stride's phone welcome stayed with the baseline. Stride's home (both sizes) and Darb's desktop list lost ground on screens this rule does not touch; cause not studied.
 
-Status stays Proposed. [0049](0049-light-brand-panel-holds-the-drawing.md) moves the headline off the panel into the action's column.
+[0049](0049-light-brand-panel-holds-the-drawing.md) moved the headline off the panel into the action's column; it also failed, and both are rejected.
 
 ## Sources
 
