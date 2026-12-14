@@ -684,7 +684,7 @@ describe("the eval runner and the Mac-only cases (spec §9)", () => {
   test("off a Mac, a whole run passes when every case it can run passes: verdicts and exit code agree", async () => {
     const h = harness({ platform: "win32" });
     expect(await runEvals(["--work", h.work], h.deps, h.where)).toBe(0);
-    expect(h.calls.prepare).toHaveLength(44);
+    expect(h.calls.prepare).toHaveLength(52);
     const { verdicts } = JSON.parse(readFileSync(join(h.where.results, RUN, "report.json"), "utf8"));
     expect(verdicts.filter((v: { test: string }) => v.test !== "A")).toEqual([
       { test: "B", status: "pass", detail: "All 18 cases run passed; b-swiftui-orders and b-swiftui-rewards were skipped (they need a Mac)." },
@@ -836,19 +836,19 @@ describe("the eval runner and Test A (Part 4 §4)", () => {
     return { ...h, pairs };
   }
 
-  test("--list shows all 49 cases", async () => {
+  test("--list shows all 57 cases", async () => {
     const h = harness();
     expect(await runEvals(["--list"], h.deps, h.where)).toBe(0);
-    expect(h.lines).toHaveLength(49);
-    expect(h.lines.filter((l) => /^a-\S+\s+A\s/.test(l))).toHaveLength(10);
+    expect(h.lines).toHaveLength(57);
+    expect(h.lines.filter((l) => /^a-\S+\s+A\s/.test(l))).toHaveLength(14);
   });
 
   test("--tests A runs the a-* cases with no plugin, each after the d-* it's compared with, added and said: no --plugin-dir, nothing of Motif's in the prompt or the environment", async () => {
     const h = paired({ platform: "darwin" });
     expect(await runEvals(["--tests", "A", "--work", h.work], h.deps, h.where)).toBe(0);
-    const briefs = ["stride", "ledgerly", "bloom", "sahm", "nabta", "rihla", "darb", "nuzha", "sanad", "masar"];
+    const briefs = ["stride", "ledgerly", "bloom", "sahm", "nabta", "rihla", "darb", "nuzha", "sanad", "masar", "sufra", "lamma", "fakhar", "nagham"];
     expect(h.calls.prepare).toEqual(briefs.flatMap((b) => [`d-${b}`, `a-${b}`]));
-    expect(h.lines).toContain(`Test A compares each app with the one Motif builds, so ${briefs.slice(0, -1).map((b) => `d-${b}`).join(", ")} and d-masar run too.`);
+    expect(h.lines).toContain(`Test A compares each app with the one Motif builds, so ${briefs.slice(0, -1).map((b) => `d-${b}`).join(", ")} and d-${briefs.at(-1)} run too.`);
     // Every brief is paired, so Test A can give a verdict.
     expect(h.pairs.map((p) => p.brief)).toEqual(briefs);
     for (const s of h.calls.session.filter((x) => !x.prompt.startsWith("/motif:"))) {
