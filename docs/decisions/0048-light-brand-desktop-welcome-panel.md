@@ -65,7 +65,7 @@ Run 20261214-133040 (Stride and Darb, on 30cd30d): Test A failed. AI judges 67% 
 - Darb's desktop welcome went from a Motif win (20261213-200434) to about the same with the owner, and both AI judges picked the baseline, saying the points and the action float in a mostly empty half. That is the gap listed under evidence against; a fix would be a second change and needs its own research and vote.
 - Stride's phone welcome stayed with the baseline. Stride's home (both sizes) and Darb's desktop list lost ground on screens this rule does not touch; cause not studied.
 
-Status stays Proposed.
+Status stays Proposed. [0049](0049-light-brand-panel-holds-the-drawing.md) moves the headline off the panel into the action's column.
 
 ## Sources
 

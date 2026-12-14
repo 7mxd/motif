@@ -1969,16 +1969,16 @@ describe("a desktop schedule card's bars end together, its people line never bre
   });
 });
 
-describe("a light brand's desktop welcome is a panel of its colour holding the headline, beside the points and the action on the light page (research, decision 0048)", () => {
+describe("a light brand's desktop welcome is a panel of its colour holding the drawing, beside one column of the headline, the points and the action on the light page (research, decisions 0048 and 0049)", () => {
   const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
   const character = read("knowledge/character.md");
   const hero = read("library/screens/landing-hero.md");
   const MODES = ["modes/init.md", "modes/feature.md"];
   const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
-  const PANEL = "On a desktop a light brand's welcome is the one exception to that single column: its colour is a panel the full height of the first screen on the window's start half, holding the headline in `on-brand` near-black at `hero` size and its line, with the drawing standing free on the panel under them, and the points and the action sit beside the panel on the light page, read straight after the line; a light page with that colour kept to the drawing's frame leaves the brand's one loud colour as a picture's background.";
-  const HERO = "On a desktop that panel takes the window's start half at the full height of the first screen: it holds the headline in `on-brand` near-black and its line, with the drawing standing free on it under them, and the points and the action sit beside it on the light page as one column read straight after the line (the one exception to the headline column below).";
-  const QUESTION = "On a desktop, is a light brand's colour kept to a drawing's frame on a light page, when it should be the panel that holds the headline beside the points and the action?";
-  const CARVE = "A light brand's welcome sets this column beside its panel instead (above), with the drawing on the panel.";
+  const PANEL = "On a desktop a light brand's welcome is the one exception to that single column: its colour is a panel the full height of the first screen on the window's start half, holding the drawing standing free on it and no text, and the headline, its line, the points and the action sit beside the panel on the light page as one column with the headline on top; a light page with that colour kept to the drawing's frame leaves the brand's one loud colour as a picture's background, and a headline set on the panel apart from the action leaves the action's half nearly empty.";
+  const HERO = "On a desktop that panel takes the window's start half at the full height of the first screen and holds only the drawing, standing free on it; the headline in `text-primary` and its line, the points and the action sit beside it on the light page as one column, centred in that half from top to bottom (the one exception to the headline column below).";
+  const QUESTION = "On a desktop, is a light brand's colour kept to a drawing's frame, or its headline set on the panel apart from the action, when the panel should hold the drawing beside one column of the headline, its line, the points and the action?";
+  const CARVE = "A light brand's welcome sets this column beside its panel instead (above), with the drawing alone on the panel.";
 
   test("the short welcome names the light brand's desktop panel straight after its band rule", () => {
     expect(line(character, "**The first screen is the whole pitch:**")).toContain("a light brand's always ends there, so its points and its button sit on the light page. " + PANEL);
@@ -2000,6 +2000,11 @@ describe("a light brand's desktop welcome is a panel of its colour holding the h
 
   test("the desktop layout paragraph points a light brand to its panel", () => {
     expect(line(hero, "**Desktop: a real desktop layout.**").endsWith(" " + CARVE)).toBe(true);
+  });
+
+  test("the panel no longer holds the headline", () => {
+    expect(hero).not.toContain("it holds the headline in `on-brand` near-black and its line");
+    expect(character).not.toContain("holding the headline in `on-brand` near-black at `hero` size");
   });
 
   test("none of the new lines names a test brief or its content", () => {
