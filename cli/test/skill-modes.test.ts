@@ -1968,3 +1968,42 @@ describe("a desktop schedule card's bars end together, its people line never bre
     for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club", "Going"]) expect(text).not.toContain(name);
   });
 });
+
+describe("a light brand's desktop welcome is a panel of its colour holding the headline, beside the points and the action on the light page (research, decision 0048)", () => {
+  const line = (text: string, marker: string) => text.split("\n").find((l) => l.includes(marker)) ?? "";
+  const character = read("knowledge/character.md");
+  const hero = read("library/screens/landing-hero.md");
+  const MODES = ["modes/init.md", "modes/feature.md"];
+  const missingFrom = (text: string, parts: string[]) => parts.filter((s) => !text.includes(s));
+  const PANEL = "On a desktop a light brand's welcome is the one exception to that single column: its colour is a panel the full height of the first screen on the window's start half, holding the headline in `on-brand` near-black at `hero` size and its line, with the drawing standing free on the panel under them, and the points and the action sit beside the panel on the light page, read straight after the line; a light page with that colour kept to the drawing's frame leaves the brand's one loud colour as a picture's background.";
+  const HERO = "On a desktop that panel takes the window's start half at the full height of the first screen: it holds the headline in `on-brand` near-black and its line, with the drawing standing free on it under them, and the points and the action sit beside it on the light page as one column read straight after the line (the one exception to the headline column below).";
+  const QUESTION = "On a desktop, is a light brand's colour kept to a drawing's frame on a light page, when it should be the panel that holds the headline beside the points and the action?";
+  const CARVE = "A light brand's welcome sets this column beside its panel instead (above), with the drawing on the panel.";
+
+  test("the short welcome names the light brand's desktop panel straight after its band rule", () => {
+    expect(line(character, "**The first screen is the whole pitch:**")).toContain("a light brand's always ends there, so its points and its button sit on the light page. " + PANEL);
+  });
+
+  test("the landing hero says the same after the light brand's band rule", () => {
+    expect(line(hero, "On a `brand` band the main button is `on-brand`")).toContain("never on a `surface` card set into a page of its own hue. " + HERO);
+  });
+
+  test("both look passes ask it in the first-screen check", () => {
+    for (const f of MODES) expect(`${f}: ${line(read(f), "**The first screen.**").includes(QUESTION)}`).toBe(`${f}: true`);
+  });
+
+  test("every other brand keeps the one centred column, and the phone is unchanged", () => {
+    const pitch = line(character, "**The first screen is the whole pitch:**");
+    expect(missingFrom(pitch, ["On a desktop the points sit in the headline's own column", "On a phone the points are compact rows"])).toEqual([]);
+    expect(line(hero, "**Desktop: a real desktop layout.**")).toContain("the headline column takes about half the width");
+  });
+
+  test("the desktop layout paragraph points a light brand to its panel", () => {
+    expect(line(hero, "**Desktop: a real desktop layout.**").endsWith(" " + CARVE)).toBe(true);
+  });
+
+  test("none of the new lines names a test brief or its content", () => {
+    const text = [PANEL, HERO, QUESTION, CARVE].join("\n");
+    for (const name of ["Stride", "Ledgerly", "Darb", "Sanad", "Nuzha", "Rihla", "Bloom", "Masar", "waitlist", "meetup", "run", "trail", "sunny", "orange", "club"]) expect(text).not.toContain(name);
+  });
+});
