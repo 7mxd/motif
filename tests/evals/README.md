@@ -24,7 +24,7 @@ Tests B, C and D from the design spec (§13.2), and Test A's builds from the rel
 From the repository root:
 
 ```bash
-bun tests/evals/run.ts --list                  # the 49 cases
+bun tests/evals/run.ts --list                  # the 57 cases
 bun tests/evals/run.ts --dry-run --tests B     # each prompt and the exact Claude Code command, without running anything
 bun tests/evals/run.ts --tests B               # one test
 bun tests/evals/run.ts --tests D,A             # each brief with Motif, then without (a-x runs right after d-x)
@@ -119,9 +119,9 @@ You judge the pairs too, blind: `bun tests/evals/judge-owner.ts <run>` (the run'
 
 ## Test A
 
-Test A builds each of the ten briefs without Motif (the `a-*` cases: no plugins, a prompt with every mention of Motif removed), shoots both apps' starter screens into anonymous pairs, and has AI judges and you pick the better screen. Motif must win on the briefs' average, and lose none outright ([decision 0014](../../docs/decisions/0014-test-a-average-bar.md)). How the pass rule works and what it can't see: [docs/test-a.md](../../docs/test-a.md), with the run's verdict.
+Test A builds each of the fourteen briefs without Motif (the `a-*` cases: no plugins, a prompt with every mention of Motif removed), shoots both apps' starter screens into anonymous pairs, and has AI judges and you pick the better screen. Motif must win on the briefs' average, and lose none outright ([decision 0014](../../docs/decisions/0014-test-a-average-bar.md)). How the pass rule works and what it can't see: [docs/test-a.md](../../docs/test-a.md), with the run's verdict.
 
-- Run it with everything else: a full run is 49 sessions. Off a Mac it is 44, because the four SwiftUI cases and `a-masar` need a Mac. A run of only some cases can report Test A on fewer briefs.
+- Run it with everything else: a full run is 57 sessions. Off a Mac it is 52, because the four SwiftUI cases and `a-masar` need a Mac. A run of only some cases can report Test A on fewer briefs.
 - A re-run of Test A runs D too. Each `a-*` is compared with its `d-*`, so an `a-*` chosen without it (`--tests A`, `--cases a-bloom`) gets it added, and the runner says so in one line ("Test A compares each app with the one Motif builds, so d-bloom runs too").
 - Name the models: `--model <id> --judge-model <id>`. Without them every session takes your account's default, which can change between `d-x` and `a-x` (a usage-limit pause, the Mac's part). Each case's model is recorded from its session's first event, and a brief whose two apps different models built is pending in the report and the verdict ("Masar's two apps were built by different models: …") until both are built again by one model.
 - Use a `--work` folder whose path doesn't contain "motif". The default, `~/.motif-evals`, does, and baseline sessions shouldn't see Motif's name. A run with `a-*` cases to run in such a folder says so in one line and goes on.

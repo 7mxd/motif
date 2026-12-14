@@ -299,7 +299,7 @@ describe("before a run with SwiftUI cases", () => {
 });
 
 describe("before a run with Flutter cases", () => {
-  const otherCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad";
+  const otherCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
 
   test("ready: Flutter 3.27 or later on the PATH", async () => {
     const { p, deps, seen } = setup();
@@ -335,7 +335,7 @@ describe("before a run with Flutter cases", () => {
 });
 
 describe("before a run with Compose cases", () => {
-  const webCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad";
+  const webCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
   const java = (v: string) => ({ code: 0, stdout: "", stderr: `openjdk version "${v}" 2024-07-16
 ` });
   /** A computer with (or without) a JDK and an SDK, as doctor sees it. */

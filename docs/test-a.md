@@ -1,6 +1,6 @@
 # Test A: with Motif and without
 
-Test A builds the same ten briefs with Motif and without it, shoots both apps the same way, and has AI judges and the owner pick the better screen without knowing which is which. It is part of the release gate ([Part 4 spec](specs/2026-10-26-motif-part4-release-evaluation-design.md), [decision 0013](decisions/0013-test-a-judges.md)).
+Test A builds the same fourteen briefs with Motif and without it, shoots both apps the same way, and has AI judges and the owner pick the better screen without knowing which is which. It is part of the release gate ([Part 4 spec](specs/2026-10-26-motif-part4-release-evaluation-design.md), [decision 0013](decisions/0013-test-a-judges.md)).
 
 ## The pass rule
 
