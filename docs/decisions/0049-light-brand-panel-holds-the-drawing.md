@@ -44,7 +44,20 @@ The eval builds a fresh baseline each run and cannot reuse 20261214-133040's bas
 
 ## Result
 
-Not yet measured.
+Run 20261214-170107 (aae0241, Stride and Darb, claude-opus-5-5): Test A **failed**. AI judges 83% Motif / 17% baseline; owner 25% Motif (3 of 12; baseline 5, about the same 4).
+
+| Welcome | 0048 run (20261214-133040): owner / AI | 0049 run: owner / AI |
+|---|---|---|
+| Stride, desktop | Motif / MM | about the same / MM |
+| Stride, phone | baseline / MM | baseline / BB |
+| Darb, desktop | about the same / BB | baseline / MM |
+| Darb, phone | Motif / MM | baseline / MM |
+
+- The AI judges now prefer Motif's Darb desktop welcome ("its big, highlighted main line leads the screen"), so the change fixed what they named in 0048.
+- The owner did not follow: neither desktop welcome won their vote, and both had won or tied under 0048. On this evidence 0049 does not fix the Stride welcome for the owner, and 0048's headline on the panel did no worse.
+- Darb's baseline changed kind between the runs (a large logo over an orange headline, the drawing in a frame), and the phone welcome, which 0049 does not touch, also moved, so part of the swing is run-to-run noise.
+
+Status stays Proposed: not adopted.
 
 ## Sources
 
