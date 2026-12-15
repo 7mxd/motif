@@ -10,13 +10,18 @@ export type CaseStatus = "pending" | "session-done" | "graded" | "interrupted" |
 
 export interface SessionSummary { end: string; model: string; turns: number; minutes: number; costUsd: number; denials: string[]; problems: string[]; /** How long the computer slept during it. */ asleepMinutes?: number }
 
+/** The earlier run that built a Test A app used again here (--baseline), on which code and with which Claude Code. */
+export interface ReusedFrom { run: string; commit: string; dirty: boolean; claudeVersion: string }
+
 export interface CaseState {
   status: CaseStatus; attempts: number; workspace?: Workspace; session?: SessionSummary; grade?: Grade; note?: string;
   /** A skipped case's status and note before it was skipped, given back when the run is resumed on a Mac. */
   skippedFrom?: CaseStatus; noteBefore?: string;
+  /** Only for an a-* case taken from an earlier run: its session, grade and logs are that run's, and it has no folder here. */
+  reusedFrom?: ReusedFrom;
 }
 
-export interface RunOptions { model?: string; judgeModel?: string; keep: boolean; maxTurns?: number; work: string }
+export interface RunOptions { model?: string; judgeModel?: string; keep: boolean; maxTurns?: number; work: string; /** The run whose screenshots are Test A's other side. */ baseline?: string }
 
 export interface RunState {
   motifEvalRun: 1;

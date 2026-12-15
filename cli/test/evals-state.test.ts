@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { CASES } from "../../tests/evals/cases";
 import type { Grade } from "../../tests/evals/grade";
 import { renderReport, testVerdicts } from "../../tests/evals/report";
+import type { BriefScore } from "../../tests/evals/score-a";
 import { loadRun, newRunId, remaining, saveRun, type CaseState, type RunState } from "../../tests/evals/state";
 import { cleanupTempDirs, tempDir } from "./tmp";
 
@@ -95,5 +96,53 @@ describe("the report", () => {
     const md = renderReport(s, CASES, testVerdicts(s, CASES));
     expect(md).toContain(`## c-swiftui: Review of the seeded SwiftUI app\n\nSkipped: ${why}\n`);
     expect(md).not.toContain("Not graded (skipped)");
+  });
+});
+
+describe("a run whose baseline was reused from an earlier one", () => {
+  const reusedFrom = { run: "20261001-090000", commit: "0ld123456789012345", dirty: false, claudeVersion: "2.1.200 (Claude Code)" };
+  const session = { end: "finished", model: "m", turns: 40, minutes: 9, costUsd: 7.5, denials: [], problems: [] };
+  const run = (reused: boolean) => state({
+    "d-stride": { status: "graded", attempts: 1, grade: pass, session: { ...session, costUsd: 3 } },
+    "a-stride": { status: "graded", attempts: 1, grade: pass, session, ...(reused ? { reusedFrom } : {}) },
+  });
+  /** Stride scored from 6 pairs: the AI judges' picks and the owner's. */
+  const score = (motif: number): BriefScore => {
+    const picks = new Map<string, "motif" | "baseline">(Array.from({ length: 6 }, (_, i) => [`p${i}`, i < motif ? "motif" : "baseline"]));
+    const share = motif / 6;
+    return {
+      brief: "stride", pairs: 6, ai: { motif, baseline: 6 - motif, tie: 0 }, owner: { motif, other: 6 - motif }, forced: [], left: [], pass: motif === 6, why: "",
+      shares: { ai: { motif: share, baseline: 1 - share }, owner: share }, picks,
+    } as unknown as BriefScore;
+  };
+  const a = (reused: boolean, motif: number) => testVerdicts(run(reused), CASES, [score(motif)]).find((v) => v.test === "A")!;
+
+  test("never passes Test A, however it scores: it's a comparison only", () => {
+    expect(a(false, 6).status).toBe("pass");
+    expect(a(true, 6).status).toBe("incomplete");
+    expect(a(true, 6).detail).toStartWith("Comparison only, never a pass: the apps without Motif come from run 20261001-090000. ");
+    expect(a(true, 6).detail).toContain(a(false, 6).detail);
+  });
+
+  test("one that loses still fails, with the same note", () => {
+    expect(a(true, 1).status).toBe("fail");
+    expect(a(true, 1).detail).toStartWith("Comparison only");
+  });
+
+  test("one reused brief among fresh ones is enough", () => {
+    const s = run(false);
+    s.cases["a-bloom"] = { status: "graded", attempts: 1, grade: pass, session, reusedFrom };
+    expect(testVerdicts(s, CASES, [score(6), { ...score(6), brief: "bloom" }]).find((v) => v.test === "A")!.status).toBe("incomplete");
+  });
+
+  test("the report names the earlier run, its commit and its Claude Code, and doesn't count its session as this run's cost", () => {
+    const s = run(true);
+    const text = renderReport(s, CASES, testVerdicts(s, CASES, [score(6)]), [score(6)]);
+    expect(text).toContain("- Test A's apps without Motif come from run 20261001-090000 (commit 0ld123456789, Claude Code 2.1.200 (Claude Code)); this run built none of them, so it's a comparison only and can't pass Test A.");
+    expect(text).toContain("Session in run 20261001-090000, not this one: finished, 40 turns, 9 minutes.");
+    expect(text).not.toContain("$7.50");
+    expect(text).toContain("$3.00");
+    expect(text).not.toContain("- Test A's sessions (a-*)");
+    expect(renderReport(run(false), CASES, [])).not.toContain("comparison only");
   });
 });

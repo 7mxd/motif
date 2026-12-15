@@ -16,6 +16,14 @@ Motif must win on the briefs' average ([decision 0014](decisions/0014-test-a-ave
 
 A brief below the bar on its own doesn't block the release, but it is where the next round of work starts. A re-run of Test A runs D too: each app built without Motif is compared with the one Motif builds on the new candidate, so the runner adds the `d-*` cases (`--tests A` runs `--tests D,A`).
 
+## Comparing with a fixed baseline
+
+Every run builds the app without Motif again, so a brief's result moves even when Motif hasn't changed. `--baseline <run>` compares the new candidate with the screenshots an earlier run saved of those apps instead ([decision 0051](decisions/0051-fixed-baseline-option.md)). It takes that movement out of one side only: Motif's app is still built again, so one run is still one sample.
+
+- **It never passes Test A.** The report says "Comparison only" with the earlier run, its commit and its Claude Code version, and a result that would pass stays incomplete. A release needs a run that builds both sides.
+- **The owner's vote on it is only a sign.** Over several runs, the picture the owner has seen before is the one without Motif. The AI judges start fresh for every pair, so this doesn't reach them.
+- **Don't tune to one baseline.** A change that wins against one set of apps may only answer those apps. Confirm it with a full run.
+
 ## Known biases
 
 Test A is fair, not perfect. These are the known ways it leans:

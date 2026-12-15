@@ -43,11 +43,20 @@ export function testVerdicts(state: RunState, cases: EvalCase[], scores: BriefSc
   if (cases.some((x) => x.test === "A" && state.cases[x.id])) {
     const skipped = skippedText(state, cases, "A");
     const a = verdictA(scores, expectedBriefs(state));
+    const reused = reusedRuns(state);
+    if (reused.length > 0) {
+      // Both sides have to be built by the run that counts: against an earlier run's apps, a win is only a sign.
+      if (a.status === "pass") a.status = "incomplete";
+      a.detail = `Comparison only, never a pass: the apps without Motif come from run ${reused.map((r) => r.run).join(", ")}. ${a.detail}`;
+    }
     // A skipped a-* case (Masar off a Mac) has no pairs, so its brief has no verdict and Test A is incomplete, never pass.
     verdicts.push({ test: "A", status: a.status, detail: skipped ? `${a.detail.replace(/\.$/, "")}${skipped}.` : a.detail });
   }
   return verdicts;
 }
+
+/** The earlier runs that built the Test A apps used again here (--baseline), each once. */
+const reusedRuns = (state: RunState) => [...new Map(Object.values(state.cases).flatMap((c) => (c.reusedFrom ? [[c.reusedFrom.run, c.reusedFrom] as const] : []))).values()];
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 const commit = (c: string, dirty: boolean) => `${c.slice(0, 12)}${dirty ? " (with uncommitted changes)" : ""}`;
@@ -92,7 +101,8 @@ export function renderReport(state: RunState, cases: EvalCase[], verdicts: TestV
     ...(state.regrades ?? []).map((r) => `- Re-graded ${r.at} on commit ${commit(r.commit, r.dirty)}: the new-component rule, from each B case's saved diff`),
     `- Claude Code ${state.claudeVersion || "(version unknown)"}; model: ${models || "your account's default"}`,
     "- Every session: your Claude account (no API key), none of your settings, plugins or MCP servers, and Motif's plugin only.",
-    ...(cases.some((c) => c.test === "A" && state.cases[c.id]) ? ["- Test A's sessions (a-*): the same, but with no plugin at all, Motif's included."] : []),
+    ...reusedRuns(state).map((r) => `- Test A's apps without Motif come from run ${r.run} (commit ${commit(r.commit, r.dirty)}, Claude Code ${r.claudeVersion || "(version unknown)"}); this run built none of them, so it's a comparison only and can't pass Test A.`),
+    ...(cases.some((c) => c.test === "A" && state.cases[c.id] && !state.cases[c.id]!.reusedFrom) ? ["- Test A's sessions (a-*): the same, but with no plugin at all, Motif's included."] : []),
     "",
     "## Verdicts",
     "",
@@ -110,7 +120,9 @@ export function renderReport(state: RunState, cases: EvalCase[], verdicts: TestV
     }
     if (s.session) {
       const x = s.session;
-      lines.push(`Session: ${x.end}, ${x.turns} turns, ${x.minutes} minutes, about $${x.costUsd.toFixed(2)} at API prices (your plan covers it)${x.denials.length ? `, ${x.denials.length} actions refused by auto mode` : ""}${x.asleepMinutes ? `, the computer asleep for ${x.asleepMinutes} of them` : ""}.`, "");
+      // An earlier run's session cost this one nothing.
+      const [whose, cost] = s.reusedFrom ? [`Session in run ${s.reusedFrom.run}, not this one`, ""] : ["Session", `, about $${x.costUsd.toFixed(2)} at API prices (your plan covers it)`];
+      lines.push(`${whose}: ${x.end}, ${x.turns} turns, ${x.minutes} minutes${cost}${x.denials.length ? `, ${x.denials.length} actions refused by auto mode` : ""}${x.asleepMinutes ? `, the computer asleep for ${x.asleepMinutes} of them` : ""}.`, "");
     }
     if (s.note) lines.push(`Note: ${s.note}`, "");
     if (s.status !== "graded" || !s.grade) {

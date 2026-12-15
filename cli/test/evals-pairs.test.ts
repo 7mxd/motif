@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { addPngText, readPngText } from "../src/browser/png";
 import { runShot, type ShotDeps } from "../src/commands/shot";
 import { routeSlug, shotName, type RouteResult } from "../src/shot/capture";
 import { devCommand } from "../src/shot/devserver";
 import { CASES, type EvalCase } from "../../tests/evals/cases";
-import { pairBrief, pairsFile, readPairs, shootPairs, shotSizes, stripPng, type Pair } from "../../tests/evals/pairs";
+import { pairBrief, pairsFile, readPairs, savePairs, shootPairs, shotSizes, stripPng, type Pair } from "../../tests/evals/pairs";
 import { screenContent } from "../../tests/evals/content";
 import type { Motif, MotifResult, Run } from "../../tests/evals/tools";
 import type { Workspace } from "../../tests/evals/workspace";
@@ -509,5 +509,115 @@ describe("pairBrief", () => {
     await pairBrief("stride", ws(s.withMotif), ws(s.without), s.out, { run: noRun, motif: f.motif });
     expect(f.calls.map((c) => c.cwd)).toEqual([s.without]);
     expect(readPairs(s.out).map((p) => p.outcome)).toEqual(Array(6).fill("baseline-only"));
+  });
+});
+
+describe("a baseline reused from an earlier run (--baseline)", () => {
+  /** The colour of the saved baseline's pictures, so a copy of them can be told from a fresh shot. */
+  const OLD: [number, number, number] = [200, 30, 60];
+
+  /** An earlier run's folder with this brief's pairs, its baseline pictures in OLD. */
+  async function earlier(brief = "stride", motif: Motif = fakeShot().motif, run: Run = noRun) {
+    const s = sides(brief);
+    savePairs(s.out, brief, await shootPairs(brief, s.withMotif, s.without, byId(`d-${brief}`), s.out, { run, motif }));
+    for (const p of readPairs(s.out)) if (p.baseline) writeFileSync(join(s.out, p.baseline), stripPng(picture(OLD, p.size === 1440 ? 8 : 4, 5)));
+    return s.out;
+  }
+  const colour = (out: string, img: string) => [...decodePng(readFileSync(join(out, img))).rgba.subarray(0, 3)];
+  const edit = (from: string, change: (pairs: Pair[]) => Pair[]) => writeFileSync(join(from, pairsFile), JSON.stringify(change(readPairs(from))));
+
+  test("only the app built with Motif is shot; each pair's other picture is the earlier run's, under a new random name", async () => {
+    const from = await earlier();
+    const before = readPairs(from);
+    const s = sides();
+    const f = fakeShot();
+    const pairs = await shootPairs("stride", s.withMotif, { from }, byId("d-stride"), s.out, { run: noRun, motif: f.motif });
+    expect(f.calls.map((c) => c.cwd)).toEqual([s.withMotif]);
+    expect(pairs.map((p) => [p.screen, p.size, p.outcome])).toEqual(before.map((p) => [p.screen, p.size, "both"]));
+    const old = new Set(before.flatMap((p) => [p.id, p.motif, p.baseline]));
+    for (const p of pairs) {
+      expect(colour(s.out, p.motif!)).toEqual(LIGHT);
+      expect(colour(s.out, p.baseline!)).toEqual(OLD);
+      expect(p.content).toBe(screenContent("stride", p.screen)!);
+      for (const x of [p.id, p.motif, p.baseline]) expect(old.has(x)).toBe(false);
+      expect(p.baseline).toMatch(/^a\/img\/[0-9a-f]{12}\.png$/);
+    }
+    // Every picture has one time, as in a fresh pair: an old file's time would give the side away.
+    expect(new Set(pairs.flatMap((p) => [p.motif!, p.baseline!]).map((i) => statSync(join(s.out, i)).mtimeMs)).size).toBe(1);
+    // The earlier run is only read.
+    expect(readPairs(from)).toEqual(before);
+    for (const p of before) expect(colour(from, p.baseline!)).toEqual(OLD);
+  });
+
+  test("a screen the earlier app built without Motif lost stays lost, with its reason, also where both had lost", async () => {
+    const root = { m: "", b: "" };
+    const s0 = sides();
+    root.m = s0.withMotif;
+    const from = s0.out;
+    const motif = bySide(root.m, fakeShot({ broken: ["/home"] }).motif, fakeShot({ broken: ["/home"], missing: ["/sign-in"] }).motif);
+    savePairs(from, "stride", await shootPairs("stride", s0.withMotif, s0.without, byId("d-stride"), from, { run: noRun, motif }));
+    expect(readPairs(from).map((p) => p.outcome)).toEqual(["both", "both", "motif-only", "motif-only", "neither", "neither"]);
+    const s = sides();
+    const pairs = await shootPairs("stride", s.withMotif, { from }, byId("d-stride"), s.out, { run: noRun, motif: fakeShot().motif });
+    expect(pairs.map((p) => p.outcome)).toEqual(["both", "both", "motif-only", "motif-only", "motif-only", "motif-only"]);
+    expect(pairs[2]!.why).toBe("/sign-in wasn't captured.");
+    expect(pairs[4]!.why).toBe("/home threw an error: TypeError: x is undefined");
+  });
+
+  test("a pair the earlier Motif app had lost still gives its other picture", async () => {
+    const s0 = sides();
+    const from = s0.out;
+    savePairs(from, "stride", await shootPairs("stride", s0.withMotif, s0.without, byId("d-stride"), from, { run: noRun, motif: bySide(s0.withMotif, fakeShot({ fail: "cant-start" }).motif, fakeShot().motif) }));
+    expect(new Set(readPairs(from).map((p) => p.outcome))).toEqual(new Set(["baseline-only"]));
+    const s = sides();
+    const pairs = await shootPairs("stride", s.withMotif, { from }, byId("d-stride"), s.out, { run: noRun, motif: fakeShot().motif });
+    expect(new Set(pairs.map((p) => p.outcome))).toEqual(new Set(["both"]));
+  });
+
+  test("an Expo brief keeps what was installed in the earlier app", async () => {
+    const from = await earlier("rihla", fakeShot().motif, async () => ({ code: 0, stdout: "", stderr: "", timedOut: false }));
+    edit(from, (pairs) => pairs.map((p) => ({ ...p, webSetup: { motif: [], baseline: ["react-dom"] } })));
+    const s = sides("rihla");
+    const pairs = await shootPairs("rihla", s.withMotif, { from }, byId("d-rihla"), s.out, { run: async () => ({ code: 0, stdout: "", stderr: "", timedOut: false }), motif: fakeShot().motif });
+    for (const p of pairs) expect(p.webSetup!.baseline).toEqual(["react-dom"]);
+  });
+
+  test("what can't stand in for a fresh baseline is refused, never counted as a lost screen, before anything is shot", async () => {
+    const tries: [string, (from: string) => void, RegExp][] = [
+      ["a size it doesn't have", (from) => edit(from, (p) => p.filter((x) => !(x.screen === "/home" && x.size === 1440))), /no pair of \/home at 1440 px/],
+      ["a picture that's gone", (from) => rmSync(join(from, readPairs(from)[0]!.baseline!)), /picture of \/ at 390 px.*can't be used/],
+      ["a picture that can't be read", (from) => writeFileSync(join(from, readPairs(from)[0]!.baseline!), "not a picture"), /picture of \/ at 390 px.*can't be used/],
+      ["other content", (from) => edit(from, (p) => p.map((x) => (x.screen === "/" ? { ...x, content: "Something else" } : x))), /the brief now says something else for \//],
+      ["no content saved", (from) => edit(from, (p) => p.map(({ content: _, ...x }) => x)), /the brief now says something else for \//],
+    ];
+    for (const [what, spoil, why] of tries) {
+      const from = await earlier();
+      spoil(from);
+      const s = sides();
+      const f = fakeShot();
+      const run = shootPairs("stride", s.withMotif, { from }, byId("d-stride"), s.out, { run: noRun, motif: f.motif });
+      expect([what, await run.then(() => "made", (e: Error) => (why.test(e.message) ? "refused" : e.message))]).toEqual([what, "refused"]);
+      expect(f.calls).toEqual([]);
+    }
+  });
+
+  test("pictures drawn at another width are refused, and nothing is left behind; another height is fine, as a page's length differs", async () => {
+    const from = await earlier();
+    // OLD is 5 px tall where a fresh shot is 3: the first test pairs them. Here the phone pictures are twice as wide.
+    const p = readPairs(from).find((x) => x.screen === "/sign-in" && x.size === 390)!;
+    writeFileSync(join(from, p.baseline!), stripPng(picture(OLD, 8, 3)));
+    const s = sides();
+    await expect(shootPairs("stride", s.withMotif, { from }, byId("d-stride"), s.out, { run: noRun, motif: fakeShot().motif })).rejects.toThrow("/sign-in at 390 px: the new picture is 4 px wide and the earlier run's 8");
+    expect(readdirSync(join(s.out, "a", "img"))).toEqual([]);
+  });
+
+  test("pairBrief takes the earlier run in place of the other app's folder, and saves the pairs", async () => {
+    const from = await earlier();
+    const s = sides();
+    const ws = (app: string): Workspace => ({ dir: resolve(app, ".."), app, gitDir: join(app, "..", "g") });
+    writeFileSync(join(s.withMotif, "DESIGN.md"), "# x");
+    const said = await pairBrief("stride", ws(s.withMotif), { from }, s.out, { run: noRun, motif: fakeShot().motif });
+    expect(said).toContain("6 pairs for Test A");
+    expect(readPairs(s.out).map((p) => colour(s.out, p.baseline!))).toEqual(Array(6).fill(OLD));
   });
 });
