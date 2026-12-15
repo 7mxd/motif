@@ -5,11 +5,11 @@ import { join } from "node:path";
 const BRIEFS = join(import.meta.dir, "../../tests/fixtures/briefs");
 
 describe("the new-app briefs", () => {
-  test("there are ten", () => {
-    expect(readdirSync(BRIEFS).sort()).toEqual(["bloom.md", "darb.md", "ledgerly.md", "masar.md", "nabta.md", "nuzha.md", "rihla.md", "sahm.md", "sanad.md", "stride.md"]);
+  test("there are fourteen", () => {
+    expect(readdirSync(BRIEFS).sort()).toEqual(["bloom.md", "darb.md", "fakhar.md", "lamma.md", "ledgerly.md", "masar.md", "nabta.md", "nagham.md", "nuzha.md", "rihla.md", "sahm.md", "sanad.md", "stride.md", "sufra.md"]);
   });
 
-  test("each answers what init asks in its first step: three web apps, a Flutter app, a Compose app, an Expo app, a Vue app, a Svelte app, an Angular app and a SwiftUI app, the last seven in English and Arabic", () => {
+  test("each answers what init asks in its first step: five React web apps, a Flutter app, a Compose app, an Expo app, three Vue apps, a Svelte app, an Angular app and a SwiftUI app, all but the React apps and Nagham in English and Arabic", () => {
     for (const file of readdirSync(BRIEFS)) {
       const text = readFileSync(join(BRIEFS, file), "utf8").replace(/\r\n/g, "\n");
       for (const heading of ["## What it is", "## Who it's for", "## Platform", "## Brand", "## Feel", "## Apps they like", "## First screens"]) {
@@ -22,8 +22,12 @@ describe("the new-app briefs", () => {
         for (const s of ["Jetpack Compose", "English and Arabic", "phone first"]) expect(platform).toContain(s);
       } else if (file === "rihla.md") {
         for (const s of ["Expo (React Native)", "English and Arabic", "phone first"]) expect(platform).toContain(s);
-      } else if (file === "darb.md") {
+      } else if (file === "darb.md" || file === "lamma.md") {
         for (const s of ["Vue 3", "English and Arabic", "phone first"]) expect(platform).toContain(s);
+      } else if (file === "nagham.md") {
+        // English only, on purpose: one held-out Vue brief without the Arabic layout.
+        for (const s of ["Vue 3", "phone first"]) expect(platform).toContain(s);
+        expect(platform).not.toContain("Arabic");
       } else if (file === "nuzha.md") {
         for (const s of ["SvelteKit", "Svelte 5", "English and Arabic", "phone first"]) expect(platform).toContain(s);
       } else if (file === "sanad.md") {

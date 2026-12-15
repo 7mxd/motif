@@ -1,11 +1,12 @@
 // Runs Motif's agent evals (tests B, C and D, spec §13.2, and Test A's builds without Motif, Part 4 §4) through your signed-in
 // Claude Code, one case at a time, and grades them. Never an API key; never in CI. See tests/evals/README.md.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { agentSettings, changedSettings } from "./agents";
+import { reusedCases } from "./baseline";
 import { addedNote, CASES, isAngular, isBaseline, isCompose, isFlutter, isReactNative, isSvelte, isSwiftUI, isVue, macOnly, macOnlyNote, needsAngular21, needsAngular22, needsBrowser, needsNode, needsSvelteKit3, needsVite8, pairedCase, selectCases, withMotifSides, type EvalCase } from "./cases";
 import { AGENT_TOOLS, agentArgs, JUDGE_EXPECTED_TOOLS, judgeArgs, memoryFiles, personalNames, sessionEnv, withTempFolder } from "./claude";
 import { collectAndGrade, componentFacts } from "./collect";
@@ -13,7 +14,7 @@ import { componentsCriterion, type Grade } from "./grade";
 import { JUDGE_SCHEMA, judgePrompt, Paused, readVerdict, Stopped, type JudgeFn } from "./judge";
 import { JUDGE_A_EXPECTED_TOOLS, JUDGE_A_SCHEMA, JUDGE_A_TOOLS, judgeAPrompt, judgePairs, missingJudgements, readPick, type BriefParts, type JudgeAOutcome } from "./judge-a";
 import { ownerOffContent, ownerPicks } from "./page-a";
-import { pairBrief } from "./pairs";
+import { pairBrief, type SavedBaseline } from "./pairs";
 import { paths, preflight, type NodeNeeds, type Ready } from "./preflight";
 import { NO_PURGE_NOTE, removeProjectData } from "./purge";
 import { renderReport, testVerdicts } from "./report";
@@ -34,6 +35,8 @@ Runs Motif's agent evals through your signed-in Claude Code (never an API key), 
   --resume <run>         Continue a run that stopped (a usage limit, Ctrl+C)
   --regrade <run>        Grade a run's B cases again with this checkout's new-component rule, from their saved
                          diffs; nothing else is run or changed (use it once the run has finished)
+  --baseline <run>       Compare with the apps an earlier run built without Motif, from its saved screenshots, instead
+                         of building them again (a comparison only: it can't pass test A)
   --keep                 Keep each case's folder after grading
   --model <name>         The model for the eval sessions (default: your account's)
   --judge-model <name>   The model for test C's grader and Test A's judges (default: your account's)
@@ -66,9 +69,9 @@ export interface RunDeps {
   /**
    * Test A: runs once a brief's d-* and a-* cases are both graded, with both apps' folders still there; they're removed
    * after it (unless --keep). Test A's screenshots of both apps are taken here, into the run's folder (`out`). A line it
-   * returns is logged.
+   * returns is logged. With --baseline there's no app without Motif: `without` is the earlier run's folder.
    */
-  afterBriefPair?(brief: string, withMotif: Workspace, without: Workspace, out: string): Promise<string | void>;
+  afterBriefPair?(brief: string, withMotif: Workspace, without: Workspace | SavedBaseline, out: string): Promise<string | void>;
   /** The system's temp folder, where each of Test A's judges gets a new folder (os.tmpdir() when not given). */
   tempFolder?(): string;
 }
@@ -95,7 +98,7 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       allowPositionals: false,
       options: {
         list: { type: "boolean" }, tests: { type: "string" }, cases: { type: "string" }, "dry-run": { type: "boolean" }, resume: { type: "string" }, regrade: { type: "string" },
-        keep: { type: "boolean" }, model: { type: "string" }, "judge-model": { type: "string" }, "max-turns": { type: "string" },
+        baseline: { type: "string" }, keep: { type: "boolean" }, model: { type: "string" }, "judge-model": { type: "string" }, "max-turns": { type: "string" },
         work: { type: "string" }, claude: { type: "string" }, help: { type: "boolean" },
       },
     }).values;
@@ -124,7 +127,7 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       return 2;
     }
     state = loaded;
-    const options = ["--keep", "--model", "--judge-model", "--max-turns", "--tests", "--cases", "--work"];
+    const options = ["--keep", "--model", "--judge-model", "--max-turns", "--tests", "--cases", "--work", "--baseline"];
     const ignored = [...new Set(argv.map((a) => a.split("=")[0]!).filter((a) => options.includes(a)))];
     if (ignored.length) {
       deps.log(`--resume uses the options the run started with, so it leaves out ${ignored.length === 1 ? ignored[0] : `${ignored.slice(0, -1).join(", ")} and ${ignored.at(-1)}`}.`);
@@ -143,6 +146,16 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       deps.log("--max-turns needs a whole number above 0.");
       return 2;
     }
+    const model = typeof o.model === "string" ? o.model : undefined;
+    const baseline = typeof o.baseline === "string" ? o.baseline : undefined;
+    const reused = baseline === undefined ? { cases: {} } : reusedCases(where.results, baseline, picked, model);
+    if ("error" in reused) {
+      deps.log(reused.error);
+      return 2;
+    }
+    if (baseline !== undefined) {
+      deps.log(`Test A's apps without Motif come from run ${baseline}: none is built again, and its screenshots are compared with this run's. It's a comparison only: this run can't pass Test A.`);
+    }
     // Two runs started in the same second each get their own id (one started at the same moment is settled when its
     // folder is made, below).
     idBase = newRunId(deps.now());
@@ -154,11 +167,12 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       options: {
         keep: o.keep === true,
         work: join(typeof o.work === "string" ? resolve(o.work) : where.work, id),
-        ...(typeof o.model === "string" ? { model: o.model } : {}),
+        ...(model !== undefined ? { model } : {}),
         ...(typeof o["judge-model"] === "string" ? { judgeModel: o["judge-model"] } : {}),
         ...(maxTurns ? { maxTurns } : {}),
+        ...(baseline !== undefined ? { baseline } : {}),
       },
-      cases: Object.fromEntries(picked.map((c) => [c.id, { status: "pending" as const, attempts: 0 }])),
+      cases: Object.fromEntries(picked.map((c) => [c.id, reused.cases[c.id] ?? { status: "pending" as const, attempts: 0 }])),
     };
   }
 
@@ -246,8 +260,8 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
     return 0;
   }
 
-  // What the pair steps left to take need too: they draw both apps.
-  const needs = [...todo, ...unpaired.flatMap((u) => [u.d, u.a])];
+  // What the pair steps left to take need too: they draw both apps (only Motif's when the other's screenshots are reused).
+  const needs = [...todo, ...unpaired.flatMap((u) => (state.cases[u.a.id]!.reusedFrom ? [u.d] : [u.d, u.a]))];
   const ready = await deps.preflight(needs.some(needsBrowser), typeof o.claude === "string" ? o.claude : undefined, needs.some(isFlutter), needs.some(isCompose), needs.some(isSwiftUI), needs.some(needsNode), { vite8: needs.some(needsVite8), svelteKit3: needs.some(needsSvelteKit3), angular21: needs.some(needsAngular21), angular22: needs.some(needsAngular22) }, needs);
   if ("error" in ready) {
     deps.log(ready.error);
@@ -285,6 +299,14 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
   mkdirSync(dir, { recursive: true });
   writeFileSync(mcpConfigFile, JSON.stringify({ mcpServers: {} }));
   markSkipped();
+  if (idBase !== null && state.options.baseline !== undefined) {
+    // The reused apps' logs come along, so what the report points at in a-<brief>/ is here.
+    for (const [id, cs] of Object.entries(state.cases)) {
+      const logs = join(runDir(where.results, state.options.baseline), id);
+      if (cs.reusedFrom && existsSync(logs)) cpSync(logs, join(dir, id), { recursive: true });
+    }
+    for (const said of new Set(Object.values(state.cases).flatMap(({ reusedFrom: r }) => (r && r.claudeVersion !== state.claudeVersion ? [`Run ${r.run}'s apps were built with Claude Code ${r.claudeVersion || "(version unknown)"}, and this run uses ${state.claudeVersion}.`] : [])))) deps.log(said);
+  }
   const save = () => saveRun(where.results, state);
   save();
 
@@ -304,16 +326,14 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
   if (!ready.purge) deps.log(NO_PURGE_NOTE);
   for (const { d, a } of unpaired) {
     const dWs = state.cases[d.id]!.workspace;
-    const aWs = state.cases[a.id]!.workspace;
-    if (!dWs || !aWs || !existsSync(dWs.dir) || !existsSync(aWs.dir)) {
-      deps.log(`${d.brief}: Test A's screenshots weren't taken, and the folders of ${d.id} and ${a.id} are gone, so they can't be now.`);
+    const aWs = baselineOf(a);
+    const reused = aWs !== undefined && "from" in aWs;
+    if (!dWs || !aWs || !existsSync(dWs.dir) || (!reused && !existsSync(aWs.dir))) {
+      deps.log(`${d.brief}: Test A's screenshots weren't taken, and the ${reused ? `folder of ${d.id} is` : `folders of ${d.id} and ${a.id} are`} gone, so they can't be now.`);
       continue;
     }
-    deps.log(`\n${d.brief}: taking Test A's screenshots of ${d.id} and ${a.id}, which weren't taken before…`);
-    if (await pairStep(d, a, dWs, aWs)) {
-      removeCase(d.id, dWs);
-      removeCase(a.id, aWs);
-    }
+    deps.log(`\n${d.brief}: taking Test A's screenshots of ${reused ? d.id : `${d.id} and ${a.id}`}, which weren't taken before…`);
+    await settlePair(d, a, dWs, aWs);
   }
   // Test A's pairs left unjudged (a usage limit paused the run part-way), and those of the briefs just paired.
   const judgeFailed = new Set<string>();
@@ -550,6 +570,7 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
     const partner = pairedCase(c);
     const ps = partner ? state.cases[partner.id] : undefined;
     if (!partner || !ps) return removeCase(c.id, ws);
+    if (ps.reusedFrom) return settlePair(c, partner, ws, baselineOf(partner)!);
     if (ps.status !== "graded" || !ps.workspace) {
       deps.log(
         `${c.id}: keeping its folder (${ws.dir}) for Test A until ${partner.id} is graded too; then both are compared${state.options.keep ? "" : " and removed"}. If ${partner.id} never is, --resume this run to finish it, or delete the folder yourself.`,
@@ -558,13 +579,24 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
     }
     const [d, a] = isBaseline(c) ? [partner, c] : [c, partner];
     const [dWs, aWs] = isBaseline(c) ? [ps.workspace, ws] : [ws, ps.workspace];
-    if (!(await pairStep(d, a, dWs, aWs))) return;
-    removeCase(d.id, dWs);
-    removeCase(a.id, aWs);
+    await settlePair(d, a, dWs, aWs);
   }
 
-  /** Test A's step for a brief's two graded apps, recorded in the run: whether it went through (else both folders stay). */
-  async function pairStep(d: EvalCase, a: EvalCase, dWs: Workspace, aWs: Workspace): Promise<boolean> {
+  /** A brief's app without Motif: its folder, or the earlier run whose screenshots of it are used again (--baseline). */
+  function baselineOf(a: EvalCase): Workspace | SavedBaseline | undefined {
+    const as = state.cases[a.id]!;
+    return as.reusedFrom ? { from: runDir(where.results, state.options.baseline!) } : as.workspace;
+  }
+
+  /** Test A's step for a brief, then its folders go: both, or only Motif's when the other side is an earlier run's. */
+  async function settlePair(d: EvalCase, a: EvalCase, dWs: Workspace, aWs: Workspace | SavedBaseline): Promise<void> {
+    if (!(await pairStep(d, a, dWs, aWs))) return;
+    removeCase(d.id, dWs);
+    if (!("from" in aWs)) removeCase(a.id, aWs);
+  }
+
+  /** Test A's step for a brief's two graded apps, recorded in the run: whether it went through (else the folders stay). */
+  async function pairStep(d: EvalCase, a: EvalCase, dWs: Workspace, aWs: Workspace | SavedBaseline): Promise<boolean> {
     const brief = d.brief!;
     state.pairs ??= {};
     try {
@@ -574,7 +606,9 @@ export async function runEvals(argv: string[], deps: RunDeps, where: { repo: str
       const why = (e as Error).message;
       state.pairs[brief] = { done: false, note: why };
       save();
-      deps.log(`${d.id} and ${a.id}: Test A's step after both were graded failed (${why}); both folders are kept. --resume runs it again.`);
+      deps.log("from" in aWs
+        ? `${d.id}: Test A's step after it was graded failed (${why}); its folder is kept. --resume runs it again.`
+        : `${d.id} and ${a.id}: Test A's step after both were graded failed (${why}); both folders are kept. --resume runs it again.`);
       return false;
     }
     state.pairs[brief] = { done: true };

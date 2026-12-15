@@ -13,7 +13,7 @@ describe("the eval cases (spec §13.2)", () => {
       "b-compose-reminder", "b-compose-stats", "b-rn-orders", "b-rn-favourites", "b-vue-history", "b-vue-settings", "b-svelte-history", "b-svelte-settings", "b-angular-history", "b-angular-settings", "b-swiftui-orders", "b-swiftui-rewards",
     ]);
     expect(CASES.filter((c) => c.test === "C").map((c) => c.id)).toEqual(["c-review", "c-plain", "c-flutter", "c-compose", "c-rn", "c-vue", "c-svelte", "c-angular", "c-swiftui"]);
-    expect(CASES.filter((c) => c.test === "D").map((c) => c.id)).toEqual(["d-stride", "d-ledgerly", "d-bloom", "d-sahm", "d-nabta", "d-rihla", "d-darb", "d-nuzha", "d-sanad", "d-masar"]);
+    expect(CASES.filter((c) => c.test === "D").map((c) => c.id)).toEqual(["d-stride", "d-ledgerly", "d-bloom", "d-sahm", "d-nabta", "d-rihla", "d-darb", "d-nuzha", "d-sanad", "d-masar", "d-sufra", "d-lamma", "d-fakhar", "d-nagham"]);
     expect(new Set(CASES.map((c) => c.id)).size).toBe(CASES.length);
   });
 
@@ -100,7 +100,7 @@ describe("the eval cases (spec §13.2)", () => {
   });
 
   test("the Vue cases: two features on Bustan, the seeded review, and Darb from a brief; web cases, so a browser and npm", () => {
-    expect(CASES.filter(isVue).map((c) => c.id)).toEqual(["b-vue-history", "b-vue-settings", "c-vue", "d-darb", "a-darb"]);
+    expect(CASES.filter(isVue).map((c) => c.id)).toEqual(["b-vue-history", "b-vue-settings", "c-vue", "d-darb", "a-darb", "d-lamma", "a-lamma", "d-nagham", "a-nagham"]);
     for (const c of CASES) expect(c.stack === "vue").toBe(isVue(c));
     for (const c of CASES.filter(isVue)) {
       expect(needsBrowser(c)).toBe(true);
@@ -183,7 +183,7 @@ describe("the eval cases (spec §13.2)", () => {
   });
 
   test("the Node.js floors: Vite 8 for Vue and the Svelte fixtures, SvelteKit 3 for the new Svelte app, Angular 21 for Ataa and Angular 22 for the new Angular app", () => {
-    expect(CASES.filter(needsVite8).map((c) => c.id)).toEqual(["b-vue-history", "b-vue-settings", "b-svelte-history", "b-svelte-settings", "c-vue", "c-svelte", "d-darb", "a-darb"]);
+    expect(CASES.filter(needsVite8).map((c) => c.id)).toEqual(["b-vue-history", "b-vue-settings", "b-svelte-history", "b-svelte-settings", "c-vue", "c-svelte", "d-darb", "a-darb", "d-lamma", "a-lamma", "d-nagham", "a-nagham"]);
     expect(CASES.filter(needsSvelteKit3).map((c) => c.id)).toEqual(["d-nuzha", "a-nuzha"]);
     expect(CASES.filter(needsAngular21).map((c) => c.id)).toEqual(["b-angular-history", "b-angular-settings", "c-angular"]);
     expect(CASES.filter(needsAngular22).map((c) => c.id)).toEqual(["d-sanad", "a-sanad"]);
@@ -270,7 +270,7 @@ describe("Test A: each brief built without Motif (Part 4 §4)", () => {
       expect(t).toBe("A");
       expect(baselineCase(d)).toEqual(a);
     }
-    expect(CASES).toHaveLength(49);
+    expect(CASES).toHaveLength(57);
   });
 
   test("each a-* runs right after its d-*", () => {
@@ -328,7 +328,7 @@ describe("choosing cases", () => {
     expect(ids(selectCases(CASES, { tests: ["c"] }))).toEqual(["c-review", "c-plain", "c-flutter", "c-compose", "c-rn", "c-vue", "c-svelte", "c-angular", "c-swiftui"]);
     expect(ids(selectCases(CASES, { ids: ["d-bloom", "b-search"] }))).toEqual(["b-search", "d-bloom"]);
     expect(ids(selectCases(CASES, { ids: ["d-sahm", "b-flutter-search"] }))).toEqual(["b-flutter-search", "d-sahm"]);
-    expect(ids(selectCases(CASES, {}))).toHaveLength(49);
+    expect(ids(selectCases(CASES, {}))).toHaveLength(57);
   });
 
   test("off a Mac, the Mac-only cases are set aside with the reason; on a Mac nothing is", () => {

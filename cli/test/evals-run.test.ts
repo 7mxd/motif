@@ -1,13 +1,16 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { EvalCase } from "../../tests/evals/cases";
+import { CASES, type EvalCase } from "../../tests/evals/cases";
 import { AGENT_TOOLS, JUDGE_EXPECTED_TOOLS } from "../../tests/evals/claude";
 import type { Grade } from "../../tests/evals/grade";
 import { Paused } from "../../tests/evals/judge";
 import { runEvals, USAGE, type RunDeps } from "../../tests/evals/run";
 import type { SessionOutcome, SessionSpec } from "../../tests/evals/session";
-import { loadRun, type RunState } from "../../tests/evals/state";
+import { screenContent } from "../../tests/evals/content";
+import { savePairs, type Pair } from "../../tests/evals/pairs";
+import { loadRun, saveRun, type CaseState, type RunState } from "../../tests/evals/state";
+import { encodePng } from "./png-pixels";
 import { cleanupTempDirs, tempDir } from "./tmp";
 
 afterAll(cleanupTempDirs);
@@ -684,7 +687,7 @@ describe("the eval runner and the Mac-only cases (spec §9)", () => {
   test("off a Mac, a whole run passes when every case it can run passes: verdicts and exit code agree", async () => {
     const h = harness({ platform: "win32" });
     expect(await runEvals(["--work", h.work], h.deps, h.where)).toBe(0);
-    expect(h.calls.prepare).toHaveLength(44);
+    expect(h.calls.prepare).toHaveLength(52);
     const { verdicts } = JSON.parse(readFileSync(join(h.where.results, RUN, "report.json"), "utf8"));
     expect(verdicts.filter((v: { test: string }) => v.test !== "A")).toEqual([
       { test: "B", status: "pass", detail: "All 18 cases run passed; b-swiftui-orders and b-swiftui-rewards were skipped (they need a Mac)." },
@@ -829,6 +832,7 @@ describe("the eval runner and Test A (Part 4 §4)", () => {
     const pairs: { brief: string; d: string; a: string; removedBefore: string[] }[] = [];
     const h = harness({
       afterBriefPair: async (brief, d, a) => {
+        if ("from" in a) throw new Error("no --baseline here");
         pairs.push({ brief, d: d.dir, a: a.dir, removedBefore: [...h.calls.removed] });
       },
       ...over,
@@ -836,19 +840,19 @@ describe("the eval runner and Test A (Part 4 §4)", () => {
     return { ...h, pairs };
   }
 
-  test("--list shows all 49 cases", async () => {
+  test("--list shows all 57 cases", async () => {
     const h = harness();
     expect(await runEvals(["--list"], h.deps, h.where)).toBe(0);
-    expect(h.lines).toHaveLength(49);
-    expect(h.lines.filter((l) => /^a-\S+\s+A\s/.test(l))).toHaveLength(10);
+    expect(h.lines).toHaveLength(57);
+    expect(h.lines.filter((l) => /^a-\S+\s+A\s/.test(l))).toHaveLength(14);
   });
 
   test("--tests A runs the a-* cases with no plugin, each after the d-* it's compared with, added and said: no --plugin-dir, nothing of Motif's in the prompt or the environment", async () => {
     const h = paired({ platform: "darwin" });
     expect(await runEvals(["--tests", "A", "--work", h.work], h.deps, h.where)).toBe(0);
-    const briefs = ["stride", "ledgerly", "bloom", "sahm", "nabta", "rihla", "darb", "nuzha", "sanad", "masar"];
+    const briefs = ["stride", "ledgerly", "bloom", "sahm", "nabta", "rihla", "darb", "nuzha", "sanad", "masar", "sufra", "lamma", "fakhar", "nagham"];
     expect(h.calls.prepare).toEqual(briefs.flatMap((b) => [`d-${b}`, `a-${b}`]));
-    expect(h.lines).toContain(`Test A compares each app with the one Motif builds, so ${briefs.slice(0, -1).map((b) => `d-${b}`).join(", ")} and d-masar run too.`);
+    expect(h.lines).toContain(`Test A compares each app with the one Motif builds, so ${briefs.slice(0, -1).map((b) => `d-${b}`).join(", ")} and d-${briefs.at(-1)} run too.`);
     // Every brief is paired, so Test A can give a verdict.
     expect(h.pairs.map((p) => p.brief)).toEqual(briefs);
     for (const s of h.calls.session.filter((x) => !x.prompt.startsWith("/motif:"))) {
@@ -1070,5 +1074,158 @@ describe("the eval runner and Test A (Part 4 §4)", () => {
     expect(text).toContain("a-stride: ");
     expect(text).not.toContain("--plugin-dir");
     expect(text).not.toContain("/motif:");
+  });
+});
+
+describe("a baseline reused from an earlier run (--baseline)", () => {
+  const FROM = "20261001-090000";
+  const ARGS = ["--baseline", FROM, "--model", "m"];
+  const built = (model = "m"): CaseState => ({
+    status: "graded", attempts: 1, grade: PASS, workspace: { dir: "/gone", app: "/gone/app", gitDir: "/gone/g" },
+    session: { end: "finished", model, turns: 40, minutes: 9, costUsd: 7.5, denials: [], problems: [] },
+  });
+
+  /** An earlier run in the harness's results folder, with these briefs graded, paired and logged. */
+  function earlier(results: string, briefs: string[], over: { id?: string; state?: Partial<RunState>; cases?: Record<string, CaseState>; pairs?: (p: Pair[]) => Pair[] } = {}) {
+    const id = over.id ?? FROM;
+    const dir = join(results, id);
+    saveRun(results, {
+      motifEvalRun: 1, id, commit: "0ld1234567890", dirty: false, started: "2026-10-01T09:00:00.000Z", claudeVersion: "2.1.200 (Claude Code)", resumes: [],
+      options: { keep: false, work: "/gone" }, cases: { ...Object.fromEntries(briefs.flatMap((b) => [[`d-${b}`, built()], [`a-${b}`, built()]])), ...over.cases }, ...over.state,
+    });
+    mkdirSync(join(dir, "a", "img"), { recursive: true });
+    const png = encodePng(4, 3, new Uint8Array(4 * 3 * 4).fill(255));
+    for (const brief of briefs) {
+      const { routes } = CASES.find((c) => c.id === `d-${brief}`)!;
+      const pairs = routes.flatMap((screen, i) => [390, 1440].map((size): Pair => {
+        const name = (side: string) => `a/img/${brief}${side}${i}${size}.png`;
+        for (const side of ["x", "y"]) writeFileSync(join(dir, name(side)), png);
+        return { id: `${brief}${i}${size}`, brief, screen, size, motif: name("x"), baseline: name("y"), outcome: "both", content: screenContent(brief, screen)! };
+      }));
+      savePairs(dir, brief, over.pairs ? over.pairs(pairs) : pairs);
+      mkdirSync(join(dir, `a-${brief}`), { recursive: true });
+      writeFileSync(join(dir, `a-${brief}`, "build.log"), `${brief} built`);
+    }
+    return id;
+  }
+
+  /** A harness that records what the pair step is given. */
+  function reusing(over: Partial<RunDeps> = {}) {
+    const steps: { brief: string; d: string; without: unknown; out: string }[] = [];
+    const h = harness({ afterBriefPair: async (brief, d, without, out) => void steps.push({ brief, d: d.dir, without, out }), ...over });
+    return { ...h, steps };
+  }
+  const saved = (h: ReturnType<typeof harness>) => loadRun(h.where.results, RUN) as RunState;
+
+  test("no a-* session starts: each takes the earlier run's session, grade and logs, and only the d-* folder is made and removed", async () => {
+    const needs: string[][] = [];
+    const h = reusing({
+      preflight: async (_b, _c, _f, _a, _x, _n, _nn, cases) => (needs.push((cases ?? []).map((c) => c.id)), { claude: "claude-exe", claudeVersion: "2.1.289 (Claude Code)", browser: true, purge: true }),
+    });
+    earlier(h.where.results, ["stride", "bloom"]);
+    expect(await runEvals(["--cases", "a-stride,a-bloom", ...ARGS, "--work", h.work], h.deps, h.where)).toBe(0);
+    expect(needs).toEqual([["d-stride", "d-bloom"]]);
+    expect(h.calls.prepare).toEqual(["d-stride", "d-bloom"]);
+    expect(h.calls.session).toHaveLength(2);
+    expect(h.calls.collect).toEqual(["d-stride", "d-bloom"]);
+    const from = join(h.where.results, FROM);
+    const out = join(h.where.results, RUN);
+    expect(h.steps).toEqual(["stride", "bloom"].map((brief) => ({ brief, d: join(h.work, RUN, `d-${brief}`), without: { from }, out })));
+    expect(h.calls.removed).toEqual([join(h.work, RUN, "d-stride"), join(h.work, RUN, "d-bloom")]);
+    const s = saved(h);
+    expect(s.options.baseline).toBe(FROM);
+    expect(s.pairs).toEqual({ stride: { done: true }, bloom: { done: true } });
+    const { workspace: _, ...rest } = built();
+    expect(s.cases["a-stride"]).toEqual({ ...rest, reusedFrom: { run: FROM, commit: "0ld1234567890", dirty: false, claudeVersion: "2.1.200 (Claude Code)" } });
+    expect(readFileSync(join(out, "a-stride", "build.log"), "utf8")).toBe("stride built");
+    expect(h.lines).toContain(`Test A's apps without Motif come from run ${FROM}: none is built again, and its screenshots are compared with this run's. It's a comparison only: this run can't pass Test A.`);
+    // Another Claude Code version built them: said, not refused.
+    expect(h.lines).toContain(`Run ${FROM}'s apps were built with Claude Code 2.1.200 (Claude Code), and this run uses 2.1.289 (Claude Code).`);
+  });
+
+  test("a baseline that was itself reused names the run that built it, and its pictures come from the run given", async () => {
+    const h = reusing();
+    const first = { run: "20260901-080000", commit: "f1rst", dirty: true, claudeVersion: "2.1.100 (Claude Code)" };
+    const { workspace: _, ...rest } = built();
+    earlier(h.where.results, ["stride"], { cases: { "a-stride": { ...rest, reusedFrom: first } } });
+    await runEvals(["--cases", "a-stride", ...ARGS, "--work", h.work], h.deps, h.where);
+    expect(saved(h).cases["a-stride"]!.reusedFrom).toEqual(first);
+    expect(h.steps[0]!.without).toEqual({ from: join(h.where.results, FROM) });
+  });
+
+  test("a run that can't give the baseline is refused before anything starts, with every brief's reason", async () => {
+    const all = ["--cases", "a-stride,a-bloom"];
+    const tries: [string, (results: string) => void, string[], RegExp[]][] = [
+      ["no such run", () => {}, [...all, ...ARGS], [new RegExp(`no run "${FROM}"`)]],
+      ["a brief it didn't run", (r) => earlier(r, ["stride"]), [...all, ...ARGS], [/a-bloom: .*didn't grade it/]],
+      ["not graded, and other content", (r) => earlier(r, ["stride", "bloom"], { cases: { "a-stride": { ...built(), status: "error" } }, pairs: (p) => p.map((x) => ({ ...x, content: "old" })) }), [...all, ...ARGS], [/a-stride: .*didn't grade it/, /bloom: the brief now says something else/]],
+      ["another model", (r) => earlier(r, ["stride", "bloom"]), [...all, "--baseline", FROM, "--model", "n"], [/a-stride: .*built by m.*--model m/, /a-bloom: .*built by m/]],
+      ["no model named", (r) => earlier(r, ["stride", "bloom"]), [...all, "--baseline", FROM], [/a-stride: .*built by m.*--model m/]],
+      ["a screen it lacks", (r) => earlier(r, ["stride", "bloom"], { pairs: (p) => p.slice(1) }), [...all, ...ARGS], [/stride: the earlier run has no pair of/]],
+      ["no a-* chosen", (r) => earlier(r, ["stride"]), ["--cases", "d-stride", ...ARGS], [/--baseline is for Test A/]],
+    ];
+    for (const [what, make, args, why] of tries) {
+      const h = reusing();
+      make(h.where.results);
+      expect([what, await runEvals([...args, "--work", h.work], h.deps, h.where)]).toEqual([what, 2]);
+      for (const w of why) expect([what, h.lines.some((l) => w.test(l))]).toEqual([what, true]);
+      expect(h.calls.preflight + h.calls.session.length).toBe(0);
+      expect(existsSync(join(h.where.results, RUN))).toBe(false);
+    }
+  });
+
+  test("--dry-run says where the baseline comes from, lists only the d-* sessions and writes nothing", async () => {
+    const h = reusing();
+    earlier(h.where.results, ["stride"]);
+    expect(await runEvals(["--cases", "a-stride", ...ARGS, "--dry-run"], h.deps, h.where)).toBe(0);
+    expect(h.lines.join("\n")).toContain(`come from run ${FROM}`);
+    expect(h.lines.filter((l) => /^\n[ad]-/.test(l)).map((l) => l.trim().split(":")[0])).toEqual(["d-stride"]);
+    expect(existsSync(join(h.where.results, RUN))).toBe(false);
+  });
+
+  test("a pair step that fails keeps the one folder; --resume takes it again with the recorded baseline, whatever --baseline says", async () => {
+    let fail = true;
+    const given: unknown[] = [];
+    const h = reusing({
+      afterBriefPair: async (_b, _d, without) => {
+        given.push(without);
+        if (fail) throw new Error("the browser crashed");
+      },
+    });
+    earlier(h.where.results, ["stride"]);
+    expect(await runEvals(["--cases", "a-stride", ...ARGS, "--work", h.work], h.deps, h.where)).toBe(0);
+    expect(h.calls.removed).toEqual([]);
+    expect(h.lines).toContain("d-stride: Test A's step after it was graded failed (the browser crashed); its folder is kept. --resume runs it again.");
+    fail = false;
+    const sessions = h.calls.session.length;
+    expect(await runEvals(["--resume", RUN, "--baseline", "20260101-000000"], h.deps, h.where)).toBe(0);
+    expect(h.lines).toContain("--resume uses the options the run started with, so it leaves out --baseline.");
+    expect(h.calls.session.length).toBe(sessions);
+    expect(given).toEqual([{ from: join(h.where.results, FROM) }, { from: join(h.where.results, FROM) }]);
+    expect(h.calls.removed).toEqual([join(h.work, RUN, "d-stride")]);
+    expect(saved(h).pairs).toEqual({ stride: { done: true } });
+  });
+
+  test("--resume says when the folder the pairs still need is gone", async () => {
+    const h = reusing({ afterBriefPair: async () => { throw new Error("x"); } });
+    earlier(h.where.results, ["stride"]);
+    await runEvals(["--cases", "a-stride", ...ARGS, "--work", h.work], h.deps, h.where);
+    rmSync(join(h.work, RUN, "d-stride"), { recursive: true });
+    await runEvals(["--resume", RUN], h.deps, h.where);
+    expect(h.lines).toContain("stride: Test A's screenshots weren't taken, and the folder of d-stride is gone, so they can't be now.");
+  });
+
+  test("a usage limit before the d-* is graded: --resume finishes it, still with no a-* session", async () => {
+    let n = 0;
+    const h = reusing({ session: async (s) => (h.calls.session.push(s), ++n === 1 ? { ...finished(), end: "usage-limit" } : finished()) });
+    earlier(h.where.results, ["stride"]);
+    expect(await runEvals(["--cases", "a-stride", ...ARGS, "--work", h.work], h.deps, h.where)).toBe(3);
+    expect(await runEvals(["--resume", RUN], h.deps, h.where)).toBe(0);
+    expect(h.calls.prepare).toEqual(["d-stride", "d-stride"]);
+    expect(h.steps.map((x) => x.brief)).toEqual(["stride"]);
+  });
+
+  test("the usage names the option", () => {
+    expect(USAGE).toContain("--baseline <run>");
   });
 });

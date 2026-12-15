@@ -198,6 +198,49 @@ async function shootSide(
   return { at, ...(installed ? { installed } : {}) };
 }
 
+/** An earlier run's folder, whose saved screenshots of the app built without Motif are used again (--baseline). */
+export interface SavedBaseline { from: string }
+
+/** Where an earlier run put why the app built without Motif lost a pair that both lost (the line shootPairs writes). */
+const WITHOUT = " Without: ";
+
+/**
+ * A brief's app built without Motif, from the screenshots an earlier run saved of it: for each screen and size, its
+ * picture, or why it had none then, which stays so. Only that side is used, so a pair the earlier app built with Motif
+ * lost still gives its picture. Throws, with why, when the earlier run can't stand in for a fresh one: a screen or size it
+ * never shot, a picture that's gone or can't be read, or a brief whose content has changed since. Those are never a lost
+ * pair: the baseline would lose for what the harness is missing.
+ */
+export function savedSide(brief: string, c: EvalCase, { from }: SavedBaseline): { at: (screen: string, size: number) => Side; installed?: string[] } {
+  const pairs = readPairs(from).filter((p) => p.brief === brief);
+  const sides = new Map<string, Side>();
+  for (const screen of c.routes) {
+    for (const size of shotSizes(c.stack)) {
+      const p = pairs.find((x) => x.screen === screen && x.size === size);
+      if (!p) throw new Error(`${brief}: the earlier run has no pair of ${screen} at ${size} px`);
+      if (p.content !== (screenContent(brief, screen) ?? undefined)) throw new Error(`${brief}: the brief now says something else for ${screen} than when the earlier run was shot`);
+      if (!p.baseline) {
+        const why = p.why ?? "It had no screenshot in the earlier run.";
+        const at = p.outcome === "neither" ? why.lastIndexOf(WITHOUT) : -1;
+        sides.set(`${screen} ${size}`, { why: at < 0 ? why : why.slice(at + WITHOUT.length) });
+        continue;
+      }
+      const png = join(from, p.baseline);
+      try {
+        stripPng(readFileSync(png));
+      } catch (e) {
+        throw new Error(`${brief}: the earlier run's picture of ${screen} at ${size} px can't be used (${(e as Error).message})`);
+      }
+      sides.set(`${screen} ${size}`, { png });
+    }
+  }
+  const installed = pairs.find((p) => p.webSetup)?.webSetup?.baseline;
+  return { at: (screen, size) => sides.get(`${screen} ${size}`)!, ...(installed ? { installed } : {}) };
+}
+
+/** A PNG's width in its own pixels, from its header. */
+const pngWidth = (file: string) => readFileSync(file).readUInt32BE(16);
+
 type Saved = { img: string } | { why: string };
 
 /**
@@ -208,9 +251,14 @@ type Saved = { img: string } | { why: string };
  * order, and every image is given the same time at the end, so neither tells the sides apart; if anything throws
  * part-way, the images this call wrote are removed. What each shot answered is kept in its case's results (d-<brief>/,
  * a-<brief>/).
+ *
+ * With a saved baseline only the app built with Motif is shot: the other side's images are copied from the earlier run the
+ * same way, under new names. The two have to be as wide as each other (a page's length may differ), or the pair would
+ * show which run each came from: it throws.
  */
-export async function shootPairs(brief: string, motifApp: string | null, baselineApp: string | null, c: EvalCase, out: string, k: Pick<Collectors, "motif" | "run">): Promise<Pair[]> {
+export async function shootPairs(brief: string, motifApp: string | null, baselineApp: string | null | SavedBaseline, c: EvalCase, out: string, k: Pick<Collectors, "motif" | "run">): Promise<Pair[]> {
   const sizes = shotSizes(c.stack);
+  const reused = baselineApp !== null && typeof baselineApp === "object" ? savedSide(brief, c, baselineApp) : undefined;
   const images = join(out, IMAGES);
   mkdirSync(images, { recursive: true });
   // Outside both apps (nothing is written into them) and outside the run folder; gone once the images are copied.
@@ -218,7 +266,7 @@ export async function shootPairs(brief: string, motifApp: string | null, baselin
   const written: string[] = [];
   try {
     const withMotif = await shootSide(motifApp, c, sizes, k, join(tmp, "1"), join(out, `d-${brief}`));
-    const without = await shootSide(baselineApp, c, sizes, k, join(tmp, "2"), join(out, `a-${brief}`));
+    const without = reused ?? await shootSide(baselineApp as string | null, c, sizes, k, join(tmp, "2"), join(out, `a-${brief}`));
     const webSetup = isReactNative(c) ? { webSetup: { motif: withMotif.installed ?? [], baseline: without.installed ?? [] } } : {};
     const ids = new Set<string>();
     const save = (side: Side, screen: string, size: number): Saved => {
@@ -246,8 +294,12 @@ export async function shootPairs(brief: string, motifApp: string | null, baselin
         const [m, b] = saved as [Saved, Saved];
         const motif = "img" in m ? m.img : undefined;
         const baseline = "img" in b ? b.img : undefined;
+        if (reused && motif && baseline) {
+          const [now, then] = [pngWidth(join(out, motif)), pngWidth(join(out, baseline))];
+          if (now !== then) throw new Error(`${brief}, ${screen} at ${size} px: the new picture is ${now} px wide and the earlier run's ${then}, so they can't be compared`);
+        }
         const outcome = motif && baseline ? "both" : motif ? "motif-only" : baseline ? "baseline-only" : "neither";
-        const why = "why" in m && "why" in b ? `With Motif: ${m.why} Without: ${b.why}` : "why" in m ? m.why : "why" in b ? b.why : undefined;
+        const why = "why" in m && "why" in b ? `With Motif: ${m.why}${WITHOUT}${b.why}` : "why" in m ? m.why : "why" in b ? b.why : undefined;
         const id = randomId(brief, (x) => ids.has(x));
         ids.add(id);
         const content = screenContent(brief, screen);
@@ -296,13 +348,13 @@ export function describePairs(brief: string, pairs: Pair[]): string {
 /**
  * Test A's step once a brief's d-* and a-* are both graded, with both folders still there: each side's app found as its
  * grading found it (Test D's by its design guide, Test A's by its project file), both shot into pairs, and the pairs saved
- * in a/pairs.json. Returns the line to log.
+ * in a/pairs.json. `without` is an earlier run's folder when its saved screenshots are used again. Returns the line to log.
  */
-export async function pairBrief(brief: string, withMotif: Workspace, without: Workspace, out: string, k: Pick<Collectors, "motif" | "run">): Promise<string> {
+export async function pairBrief(brief: string, withMotif: Workspace, without: Workspace | SavedBaseline, out: string, k: Pick<Collectors, "motif" | "run">): Promise<string> {
   const c = CASES.find((x) => x.test === "D" && x.brief === brief);
   if (!c) throw new Error(`There's no Test D case for the brief "${brief}".`);
   const app = (dir: string, find: (d: string) => string | null) => (existsSync(dir) ? find(dir) : null);
-  const pairs = await shootPairs(brief, app(withMotif.app, findApp), app(without.app, findBuiltApp), c, out, k);
+  const pairs = await shootPairs(brief, app(withMotif.app, findApp), "from" in without ? without : app(without.app, findBuiltApp), c, out, k);
   try {
     savePairs(out, brief, pairs);
   } catch (e) {

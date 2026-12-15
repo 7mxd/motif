@@ -224,6 +224,12 @@ const NEW_APPS: EvalCase[] = [
   newApp("nuzha", "New Svelte app: Nuzha (a city's parks and trails)", "svelte", "trails"),
   newApp("sanad", "New Angular app: Sanad (a neighbourhood repair-request desk)", "angular", "requests"),
   swiftUINewApp("masar", "New SwiftUI app: Masar (a running tracker)", "swiftui-starter-masar"),
+  // Held-out briefs (2026-12-14): domains the owner had not voted on, so no earlier picture of them sways the vote.
+  // Sufra and Lamma name a light brand colour (dark text on it), as Stride and Darb do; Fakhar and Nagham wait unseen.
+  newApp("sufra", "New app: Sufra (a community kitchen's cooking classes)"),
+  newApp("lamma", "New Vue app: Lamma (a café's board-game nights)", "vue"),
+  newApp("fakhar", "New app: Fakhar (a pottery studio's sessions)"),
+  newApp("nagham", "New Vue app: Nagham (a community choir's rehearsals)", "vue"),
 ];
 
 export const CASES: EvalCase[] = [

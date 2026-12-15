@@ -122,7 +122,7 @@ describe("before a run", () => {
     for (const v of ["v20.18.1", "v21.7.3", "v22.11.0"]) {
       const { p, deps } = setup({ node: ok(`${v}\n`) });
       const r = (await preflight(p, false, deps, false, false, false, true, { vite8: true })) as { error: string };
-      expect([v, r.error]).toEqual([v, expect.stringContaining(`The Vue and Svelte cases (b-vue-history, b-vue-settings, b-svelte-history, b-svelte-settings, c-vue, c-svelte, d-darb, a-darb) need Node.js 20.19 or later, or 22.12 or later on Node 22 (Bustan's and Adawat's Vite 8 needs it). This is Node.js ${v.slice(1)}: install a newer one from nodejs.org, then run this again. Or run the others without them: --cases `)]);
+      expect([v, r.error]).toEqual([v, expect.stringContaining(`The Vue and Svelte cases (b-vue-history, b-vue-settings, b-svelte-history, b-svelte-settings, c-vue, c-svelte, d-darb, a-darb, d-lamma, a-lamma, d-nagham, a-nagham) need Node.js 20.19 or later, or 22.12 or later on Node 22 (Bustan's and Adawat's Vite 8 needs it). This is Node.js ${v.slice(1)}: install a newer one from nodejs.org, then run this again. Or run the others without them: --cases `)]);
       expect(r.error).not.toMatch(/--cases .*(vue|svelte|nuzha)/);
       expect(r.error).not.toMatch(/--cases .*swiftui/);
     }
@@ -233,7 +233,7 @@ describe("before a run", () => {
 
 describe("before a run with SwiftUI cases", () => {
   const swiftUICases = "b-swiftui-orders, b-swiftui-rewards, c-swiftui, d-masar, a-masar";
-  const others = "--cases b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-flutter-reserve,b-flutter-search,b-compose-reminder,b-compose-stats,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-flutter,c-compose,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-sahm,a-sahm,d-nabta,a-nabta,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad";
+  const others = "--cases b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-flutter-reserve,b-flutter-search,b-compose-reminder,b-compose-stats,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-flutter,c-compose,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-sahm,a-sahm,d-nabta,a-nabta,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
   /** A Mac with (or without) Xcode and an iOS simulator, as doctor sees it. */
   function mac(opts: { xcode?: string; simulator?: boolean }): DoctorDeps {
     return {
@@ -282,7 +282,7 @@ describe("before a run with SwiftUI cases", () => {
 
   test("on a Mac, a missing Flutter or Android SDK offers the SwiftUI cases among the others", async () => {
     const withSwiftUI =
-      "--cases b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,b-swiftui-orders,b-swiftui-rewards,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,c-swiftui,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-masar,a-masar";
+      "--cases b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,b-swiftui-orders,b-swiftui-rewards,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,c-swiftui,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-masar,a-masar,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
     const a = setup({}, { flutter: null });
     const flutter = (await preflight(a.p, false, { ...a.deps, platform: "darwin" }, true)) as { error: string };
     expect(flutter.error).toEndWith(`Or run the web, Expo and SwiftUI cases without it: ${withSwiftUI}`);
@@ -299,7 +299,7 @@ describe("before a run with SwiftUI cases", () => {
 });
 
 describe("before a run with Flutter cases", () => {
-  const otherCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad";
+  const otherCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
 
   test("ready: Flutter 3.27 or later on the PATH", async () => {
     const { p, deps, seen } = setup();
@@ -335,7 +335,7 @@ describe("before a run with Flutter cases", () => {
 });
 
 describe("before a run with Compose cases", () => {
-  const webCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad";
+  const webCases = "b-settings,b-search,b-profile,b-notifications,b-checkout,b-plain,b-rn-orders,b-rn-favourites,b-vue-history,b-vue-settings,b-svelte-history,b-svelte-settings,b-angular-history,b-angular-settings,c-review,c-plain,c-rn,c-vue,c-svelte,c-angular,d-stride,a-stride,d-ledgerly,a-ledgerly,d-bloom,a-bloom,d-rihla,a-rihla,d-darb,a-darb,d-nuzha,a-nuzha,d-sanad,a-sanad,d-sufra,a-sufra,d-lamma,a-lamma,d-fakhar,a-fakhar,d-nagham,a-nagham";
   const java = (v: string) => ({ code: 0, stdout: "", stderr: `openjdk version "${v}" 2024-07-16
 ` });
   /** A computer with (or without) a JDK and an SDK, as doctor sees it. */
