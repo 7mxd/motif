@@ -946,7 +946,7 @@ describe("ordered lists, statuses in colour, welcome points as one block and moo
 
   test("no card is stretched around a blank gap: an off card is as tall as its content", () => {
     expect(missingFrom(line(character, "**An item's state shows on its whole card.**"), ["as tall as its content", "a blank gap where the button was"])).toEqual([]);
-    expect(missingFrom(line(character, "**A schedule reads by day and time.**"), ["is simply shorter", "not a row of labelled figures", "with a level beside them as its colour-coded chip"])).toEqual([]);
+    expect(missingFrom(line(character, "**A schedule reads by day and time.**"), ["is simply shorter", "not a row of labelled figures", "with a level beside them as its chip"])).toEqual([]);
     expect(missingFrom(line(character, "**Facts people compare are figures.**"), ["a blank gap in its middle"])).toEqual([]);
   });
 
@@ -1766,6 +1766,7 @@ describe("one hue for a card's chips, a bar only when the list shares one, a ton
     expect(figures).toContain("a card's chips share one hue: a level (difficulty, effort, pace) shows by a small shape filled to it (one, two or three bars or dots beside its word, the same in the filters), never by a different colour for each level");
     expect(figures).toContain("Only a status (closed, full, late) keeps its own colour.");
     expect(figures).not.toContain("each level its own colour");
+    expect(line(character, "**A schedule reads by day and time.**")).not.toContain("colour-coded chip");
     for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Do a card's chips share one hue, a level shown by a small filled shape rather than a colour of its own?")}`).toBe(`${f}: true`);
   });
 
@@ -1885,7 +1886,7 @@ describe("a schedule card's facts stand beside its tile, and a joined list heade
   const SCHEDULE = "**A schedule reads by day and time.**";
   const ORDER = "then the facts at `body` size and shown in full, the place on a line of its own and the distance and pace on the next, and the action at the end";
   const COLUMN = "The title, the status and the facts stand in one column beside the tile, each starting at the title's start edge, on a phone as on a desktop, so every fact is found in the same place on every card; only a count with its bar, a notice, and the last line with the action go under the tile at the card's full width. The tile is the same width on every card, only as wide as its longest line and a little padding (`space.1` at least on every side), so that column keeps its room, and a place name too long for one line takes a second one, in that column.";
-  const FIGURES = "The distance and the pace share that one line, each led by its own small icon so the two don't read as one string, with a level beside them as its colour-coded chip (on a line under them, on every card, when it doesn't fit)";
+  const FIGURES = "The distance and the pace share that one line, each led by its own small icon so the two don't read as one string, with a level beside them as its chip (on a line under them, on every card, when it doesn't fit)";
   const CARD = "Its facts stand beside the tile under the title, never under the tile.";
   const QUESTION = "Do a schedule card's facts stand in one column beside the tile, starting where the title does, with the place on a line of its own and never cut?";
   const OFF = "never struck through (its badge says it in a word; a line through a name can also mean done or sold out, and most screen readers don't announce it; and the ground, the greyed picture and the missing button already say it is off)";
