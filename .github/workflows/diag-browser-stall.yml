@@ -21,8 +21,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: cli/.bun-version
-      - name: Launch the browser over and over
-        run: bun diag/browser-stall.ts 50
+      - name: Count each arm's certificate checks
+        run: NETLOG=1 bun diag/certificate-stall.ts 1
+      - name: Launch the three arms over and over
+        run: bun diag/certificate-stall.ts 50
 
   timing:
     runs-on: macos-latest
