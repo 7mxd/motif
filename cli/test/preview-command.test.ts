@@ -579,3 +579,43 @@ describe("final fix wave: the one-palette note names a design direction", () => 
     expect(r.text).not.toContain("This design guide has one palette");
   });
 });
+
+describe("a browser that froze and was replaced", () => {
+  test("is said in the notes", async () => {
+    const plain = fakes().deps;
+    const { deps } = fakes({ render: async (o) => { o.onNote?.("froze while drawing"); return plain.render(o); } });
+    const r = await runPreview(project(), ctx(["design/previews/home.html"], { "png-only": true }), deps);
+    expect(r.exitCode).toBe(0);
+    expect(r.text).toContain("• froze while drawing");
+  });
+
+  test("is said when the PNGs fail all the same", async () => {
+    const { deps } = fakes({ render: async (o) => { o.onNote?.("froze while drawing"); throw new Error("no answer again"); } });
+    const r = await runPreview(project(), ctx(["design/previews/home.html"], { "png-only": true }), deps);
+    expect(r.exitCode).toBe(2);
+    expect(r.text).toContain("no answer again");
+    expect(r.text).toContain("froze while drawing");
+    expect(r.data.message).toBe("no answer again froze while drawing"); // --json shows only the data
+  });
+
+  test("live preview says it as it happens: to the terminal, or on stderr when nobody watches one", async () => {
+    for (const progress of [undefined, (_: string) => undefined]) {
+      const root = project({ "design/previews/styles.css": "p {}" });
+      const plain = fakes().deps;
+      const tellers: unknown[] = [];
+      const { deps, stop } = fakes({ render: async (o) => { tellers.push(o.onNote); return plain.render(o); } });
+      const r = await runPreview(root, { ...ctx(["design/previews/home.html"], { "no-open": true }), progress }, deps);
+      try {
+        await Bun.sleep(300);
+        writeFileSync(join(root, "design/previews/styles.css"), "p { color: red }");
+        for (let i = 0; i < 100 && tellers.length < 2; i++) await Bun.sleep(100);
+      } finally {
+        stop();
+        await r.hold;
+      }
+      expect(tellers).toHaveLength(2);
+      // Nothing passed on: launchBrowser then prints it to stderr itself.
+      expect(tellers[1]).toBe(progress);
+    }
+  }, 30_000);
+});

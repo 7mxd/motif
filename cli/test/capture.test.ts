@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pngSize } from "../src/browser/png";
 import { findBrowser } from "../src/detect/browser";
@@ -577,5 +577,38 @@ describe.skipIf(!browser)("Expo's LogBox toast for a console error (needs Chrome
     expect(bottom(join(out, "logbox-crash.mobile.png"))).toEqual([255, 0, 0]);
     await captureScreens({ browserPath: browser!.path, baseUrl: `http://localhost:${server.port}`, routes: ["/logbox-toast"], outDir: out, settleMs: 50, viewports: PHONE });
     expect(bottom(join(out, "logbox-toast.mobile.png"))).toEqual([255, 0, 0]);
+  }, 120_000);
+});
+
+describe.skipIf(!browser || process.platform === "win32")("a browser that freezes while the first tab opens (GitHub's Macs, needs a browser)", () => {
+  test("every page is still captured, in a fresh browser", async () => {
+    const dir = tempDir("motif-frozen-");
+    // The first launch is a browser that answers everything but Page.enable, as the frozen ones did; later ones are real.
+    writeFileSync(join(dir, "frozen.ts"), `
+const answers = { "Target.createBrowserContext": { browserContextId: "c" }, "Target.createTarget": { targetId: "t" }, "Target.attachToTarget": { sessionId: "s" } };
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (req, s) => (s.upgrade(req) ? undefined : new Response("")), websocket: { message(ws, m) {
+  const { id, method } = JSON.parse(String(m));
+  if (answers[method]) ws.send(JSON.stringify({ id, result: answers[method] }));
+} } });
+console.error("DevTools listening on ws://127.0.0.1:" + server.port + "/x");
+`);
+    const launcher = join(dir, "browser");
+    writeFileSync(launcher, `#!/bin/sh
+if mkdir "${dir}/launched" 2>/dev/null; then exec "${process.execPath}" "${dir}/frozen.ts"; fi
+exec "${browser!.path}" "$@"
+`);
+    chmodSync(launcher, 0o755);
+    const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("<h1>Hi</h1>", { headers: { "content-type": "text/html" } }) });
+    const notes: string[] = [];
+    try {
+      const { routes } = await captureScreens({
+        browserPath: launcher, baseUrl: `http://127.0.0.1:${site.port}`, routes: ["/", "/long"], outDir: join(dir, "shots"), settleMs: 50,
+        viewports: [VIEWPORTS[0]!], onNote: (n) => notes.push(n),
+      });
+      expect(routes.map((r) => [r.route, r.error, r.shots.length])).toEqual([["/", undefined, 2], ["/long", undefined, 2]]);
+      expect(notes).toEqual([expect.stringContaining("Page.enable")]);
+    } finally {
+      site.stop(true);
+    }
   }, 120_000);
 });
