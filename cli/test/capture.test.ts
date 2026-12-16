@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pngSize } from "../src/browser/png";
 import { findBrowser } from "../src/detect/browser";
-import { captureScreens, SETTLE_MAX_MS, SETTLE_QUIET_MS, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
+import { captureScreens, SETTLE_MAX_MS, routeSlug, routeUrl, screenOf, shotName, stateExpression, VIEWPORTS } from "../src/shot/capture";
 import { generateFallback } from "../src/generate/fallback";
 import { motifCss } from "../src/generate/motif-css";
 import { buildThemeSet } from "../src/generate/theme";
@@ -55,6 +55,19 @@ const PAGE = (body: string) =>
   `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; font: 16px sans-serif; } @media (prefers-color-scheme: dark) { body { background: #111111; color: #eeeeee; } }</style></head><body>${body}</body></html>`;
 const html = (body: string, status = 200) => new Response(PAGE(body), { status, headers: { "content-type": "text/html" } });
 let server: ReturnType<typeof Bun.serve>;
+// How long each look at /restless waited for it to settle, in ms, in order: timed in the page, from where the wait starts
+// watching it to where it stops. The report is sent before the wait can return, so a look's is in before its screenshot.
+const settleWaits: number[] = [];
+const TIME_SETTLE = `<script>window.MutationObserver = class extends MutationObserver {
+  observe(...args) { this.from = performance.now(); super.observe(...args); }
+  disconnect() {
+    const ms = performance.now() - this.from;
+    super.disconnect();
+    const report = new XMLHttpRequest();
+    report.open("POST", "/settle-wait?ms=" + ms, false);
+    report.send();
+  }
+};</script>`;
 const EXPO_SCREEN = '<div style="position:absolute;inset:0;background:#123456;color:#fff"><div>Pantry</div></div>';
 const EXPO_TOAST = '<div style="position:absolute;inset:0;background:#f2f2f2"></div><div style="position:fixed;bottom:16px;left:16px;opacity:0.9"><div>Bundling...</div><div>app/index.tsx</div></div>';
 const later = (ms: number) => `<script>setTimeout(() => { document.getElementById("root").innerHTML = ${JSON.stringify(EXPO_SCREEN)}; }, ${ms});</script>`;
@@ -150,7 +163,8 @@ beforeAll(() => {
       if (path === "/timer-fade") return html(`${BOX}<script>setTimeout(() => { const b = document.getElementById("b"); b.style.transition = "opacity .6s linear"; b.style.opacity = "1"; }, 800);</script>`);
       if (path === "/tweened") return html(`${BOX}<script>const t0 = performance.now(); const f = () => { const p = Math.min(1, (performance.now() - t0) / 1500); document.getElementById("b").style.opacity = String(p); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);</script>`);
       if (path === "/staggered") return html('<style>@keyframes in { from { opacity: 0 } to { opacity: 1 } }</style><div id="a" style="height:10px;background:#000;animation:in 2s linear both"></div><div id="c" style="height:400px;background:#ff0000;opacity:0"></div><script>document.getElementById("a").addEventListener("animationend", () => { document.getElementById("c").style.animation = "in 1s linear both"; });</script>');
-      if (path === "/restless") return html('<div id="b" style="height:400px;background:#ff0000"></div><script>let n = 0; const f = () => { document.getElementById("b").dataset.frame = String(n++); requestAnimationFrame(f); }; requestAnimationFrame(f);</script>');
+      if (path === "/settle-wait") { settleWaits.push(Number(new URL(req.url).searchParams.get("ms"))); return new Response(""); }
+      if (path === "/restless") return html(TIME_SETTLE + '<div id="b" style="height:400px;background:#ff0000"></div><script>let n = 0; const f = () => { document.getElementById("b").dataset.frame = String(n++); requestAnimationFrame(f); }; requestAnimationFrame(f);</script>');
       // Sent to /ar by the browser's language, as an app with a language picker in its address may do.
       if (path === "/by-language") return html('<h1>Home</h1><script>if ([navigator.language, Intl.DateTimeFormat().resolvedOptions().locale].some((l) => l.startsWith("ar"))) history.replaceState(null, "", "/ar");</script>');
       if (INNER_PAGES[path]) return html(INNER_PAGES[path]!);
@@ -427,8 +441,7 @@ describe.skipIf(!browser)("a page that starts its entrance after it has loaded (
     }, 60_000);
   }
   test("a page that changes every frame and never stops is captured once the wait's limit is up, and only its first look waits", async () => {
-    // Against a still page captured the same way, so a slow machine's own time cancels out. Six looks (three phone sizes,
-    // light and dark): the first waits about SETTLE_MAX_MS - SETTLE_QUIET_MS longer and learns the element that never
+    // Six looks (three phone sizes, light and dark): the first waits the whole limit and learns the element that never
     // stops; the other five don't wait for it (PR 50's CI: waiting at every look made an audit test five times slower).
     const SIZES = [390, 360, 430].map((width) => ({ name: "mobile" as const, file: `mobile-${width}`, width, height: 844, scale: 1, mobile: true }));
     const time = async (route: string) => {
@@ -438,10 +451,17 @@ describe.skipIf(!browser)("a page that starts its entrance after it has loaded (
       return Date.now() - started;
     };
     const still = await time("/sign-in");
+    settleWaits.length = 0;
     const restless = await time("/restless");
-    // One limit's wait, less a second for a slow machine's browser start; waiting at every look would be about six.
-    expect(restless - still).toBeGreaterThan(SETTLE_MAX_MS - SETTLE_QUIET_MS - 1000);
-    expect(restless - still).toBeLessThan(2 * SETTLE_MAX_MS);
+    const waits = [...settleWaits];
+    const measured = `waits ${waits.map(Math.round).join(", ")} ms; whole runs: still ${still} ms, restless ${restless} ms`;
+    expect(waits, measured).toHaveLength(6);
+    // Each look's own wait, not the difference between two whole runs: a machine slow in only one of them hid the wait
+    // (PR 58's Windows CI). The page's clock starts just after the wait's own, hence the 50 ms.
+    expect(waits[0]!, measured).toBeGreaterThan(SETTLE_MAX_MS - 50);
+    expect(waits.slice(1).filter((ms) => ms >= SETTLE_MAX_MS - 50), measured).toEqual([]);
+    // Nor is the page waited for anywhere else: against a still page captured the same way, it costs one limit's wait.
+    expect(restless - still, measured).toBeLessThan(2 * SETTLE_MAX_MS);
   }, 120_000);
 });
 

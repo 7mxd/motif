@@ -55,8 +55,9 @@ describe.skipIf(!browser || !bun)("compiled motif shot (needs Chrome, Edge or Ch
   test("starts the app, screenshots and audits its pages, then stops it", async () => {
     const root = makeProject(FIXTURE);
     const r = Bun.spawnSync([bin, "shot", "--audit", "--routes", "/,/settings", "--json", "--cwd", root], { env: { ...process.env, MOTIF_HOME: tempDir("motif-home-") } });
+    // What Motif said, shown when it stops early: the exit code alone doesn't say why.
+    expect(r.exitCode, `motif shot said:\n${r.stdout.toString().slice(0, 4000)}\n${r.stderr.toString().slice(0, 4000)}`).toBe(1);
     const out = JSON.parse(r.stdout.toString());
-    expect(r.exitCode).toBe(1);
     expect(out.routes.map((x: { route: string; status: number }) => [x.route, x.status])).toEqual([["/", 200], ["/settings", 200]]);
     expect(out.shots).toHaveLength(20);
     expect(pngSize(new Uint8Array(readFileSync(join(root, "design/shots/index.mobile.png")))).width).toBe(780);
