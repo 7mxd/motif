@@ -164,6 +164,8 @@ export interface RouteResult {
 
 export interface CaptureOptions {
   browserPath: string;
+  /** Told when the browser froze and a fresh one took over (launchBrowser). */
+  onNote?: (note: string) => void;
   baseUrl: string;
   routes: string[];
   outDir: string;
@@ -478,7 +480,7 @@ export async function captureScreens(opts: CaptureOptions): Promise<{ routes: Ro
   mkdirSync(opts.outDir, { recursive: true });
   // A local dev server on https with its own certificate: the browser accepts that one certificate, nothing else.
   const key = opts.baseUrl.startsWith("https:") && isLocal(opts.baseUrl) ? await serverKey(opts.baseUrl) : null;
-  const browser = await launchBrowser(opts.browserPath, key ? { trustedKeys: [key] } : {});
+  const browser = await launchBrowser(opts.browserPath, { onNote: opts.onNote, ...(key ? { trustedKeys: [key] } : {}) });
   const viewports = opts.viewports ?? VIEWPORTS;
   const results: RouteResult[] = [];
   const issues: AuditIssue[] = [];

@@ -823,3 +823,27 @@ describe("motif shot --help (1.3)", () => {
     expect(state).toContain(".swift");
   });
 });
+
+describe("a browser that froze and was replaced", () => {
+  test("is said in the notes, from the screenshots and from the comparison", async () => {
+    const root = makeProject(NEXT_APP);
+    const plain = fakes().deps;
+    expect((await runShot(root, ctx({ url: "http://localhost:3000", routes: "/", save: "before" }), plain)).exitCode).toBe(0);
+    const { deps } = fakes({
+      capture: async (o) => { o.onNote?.("froze while capturing"); return plain.capture(o); },
+      compare: async (o) => { o.onNote?.("froze while comparing"); return plain.compare(o); },
+    });
+    const r = await runShot(root, ctx({ url: "http://localhost:3000", routes: "/", against: "before" }), deps);
+    expect(r.text).toContain("• froze while capturing");
+    expect(r.text).toContain("• froze while comparing");
+  });
+
+  test("is said when the screenshots fail all the same", async () => {
+    const { deps } = fakes({ capture: async (o) => { o.onNote?.("froze while capturing"); throw new Error("no answer again"); } });
+    const r = await runShot(makeProject(NEXT_APP), ctx({ url: "http://localhost:3000", routes: "/" }), deps);
+    expect(r.exitCode).toBe(2);
+    expect(r.text).toContain("no answer again");
+    expect(r.text).toContain("froze while capturing");
+    expect(r.data.message).toBe("no answer again froze while capturing"); // --json shows only the data
+  });
+});

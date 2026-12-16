@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { claimProfile, closeTab, freeProfile, launchBrowser, openTab, removeProfile, removeProfileNow, startFailureHint } from "../src/browser/cdp";
+import { claimProfile, closeTab, freeProfile, launchBrowser, NoAnswer, openTab, removeProfile, removeProfileNow, replaceWhenFrozen, startFailureHint, type BrowserProcess, type Page } from "../src/browser/cdp";
 import { pngSize } from "../src/browser/png";
 import { findBrowser } from "../src/detect/browser";
 import { pixel } from "./png-pixels";
@@ -359,5 +359,186 @@ describe("tabs leave nothing behind (backlog)", () => {
     const early = fakeSend("Target.createTarget");
     await expect(openTab(early.send, true)).rejects.toThrow("createTarget failed");
     expect(early.calls).toEqual(["Target.createBrowserContext", "Target.createTarget", "Target.disposeBrowserContext"]);
+  });
+});
+
+describe.skipIf(!browser || process.platform === "win32")("a browser that stops answering (frozen for real, needs a browser)", () => {
+  const isRunning = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  test("a new tab opens in a fresh browser, and the frozen one goes", async () => {
+    const notes: string[] = [];
+    const b = await launchBrowser(browser!.path, { callTimeoutMs: 10_000, onNote: (n) => notes.push(n) });
+    const frozen = b.pid;
+    try {
+      process.kill(frozen, "SIGSTOP");
+      const page = await b.newPage({ isolated: true });
+      expect(await page.evaluate<number>("6 * 7")).toBe(42);
+      await page.close();
+      expect(b.pid).not.toBe(frozen);
+      expect(isRunning(frozen)).toBe(false);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain("stopped answering");
+      // The next page uses the fresh browser too: no second restart.
+      const fresh = b.pid;
+      const next = await b.newPage();
+      expect(await next.evaluate<number>("1 + 1")).toBe(2);
+      expect(b.pid).toBe(fresh);
+      expect(notes).toHaveLength(1);
+    } finally {
+      // Lets an unfixed Motif close it, so a failure here can't hang.
+      if (isRunning(frozen)) process.kill(frozen, "SIGCONT");
+      await b.close();
+    }
+  }, 90_000);
+
+  test("closing a frozen browser doesn't hang", async () => {
+    const b = await launchBrowser(browser!.path);
+    const pid = b.pid;
+    process.kill(pid, "SIGSTOP");
+    const closing = b.close();
+    const result = await Promise.race([closing.then(() => "closed"), Bun.sleep(20_000).then(() => "still waiting")]);
+    if (isRunning(pid)) process.kill(pid, "SIGCONT");
+    await closing;
+    expect(result).toBe("closed");
+    expect(isRunning(pid)).toBe(false);
+  }, 60_000);
+});
+
+describe("when a new tab gets a fresh browser", () => {
+  /** Stand-in browsers: each opens tabs until told how it fails. */
+  function fakes(...failures: (Error | undefined)[]) {
+    const log: string[] = [];
+    let n = 0;
+    const launch = async (): Promise<BrowserProcess> => {
+      const id = ++n;
+      log.push(`launch ${id}`);
+      const failure = failures[id - 1];
+      return {
+        pid: id,
+        async newPage() {
+          log.push(`tab ${id}`);
+          if (failure) throw failure;
+          return { close: async () => undefined } as Page;
+        },
+        close: async () => void log.push(`close ${id}`),
+        kill: async () => void log.push(`kill ${id}`),
+      };
+    };
+    return { launch, log };
+  }
+  const noAnswer = (what = "Page.enable") => new NoAnswer(what, 30_000);
+
+  test("the frozen browser is stopped before the fresh one starts", async () => {
+    const { launch, log } = fakes(noAnswer());
+    const b = await replaceWhenFrozen(launch, () => undefined);
+    await b.newPage();
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "tab 2"]);
+  });
+
+  test("once only: when the fresh browser doesn't answer either, its error is the error, and later tabs don't try again", async () => {
+    const second = noAnswer("Target.createTarget");
+    const { launch, log } = fakes(noAnswer(), second);
+    const b = await replaceWhenFrozen(launch, () => undefined);
+    expect(await b.newPage().catch((e) => e)).toBe(second);
+    expect(await b.newPage().catch((e) => e)).toBe(second);
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "tab 2", "tab 2"]);
+    await b.close();
+    expect(log.at(-1)).toBe("close 2");
+  });
+
+  test("a fresh browser that can't start is the error, for later tabs too", async () => {
+    const { launch, log } = fakes(noAnswer());
+    let launches = 0;
+    const b = await replaceWhenFrozen(() => (++launches === 1 ? launch() : Promise.reject(new Error("no more processes"))), () => undefined);
+    await expect(b.newPage()).rejects.toThrow("no more processes");
+    await expect(b.newPage()).rejects.toThrow("no more processes");
+    expect(launches).toBe(2);
+    await b.close();
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1"]);
+  });
+
+  test("any other error is reported as it is, with the same browser", async () => {
+    const failure = new Error("Target.createTarget failed");
+    const { launch, log } = fakes(failure);
+    const b = await replaceWhenFrozen(launch, () => undefined);
+    expect(await b.newPage().catch((e) => e)).toBe(failure);
+    expect(log).toEqual(["launch 1", "tab 1"]);
+  });
+
+  test("a browser with another page open is kept: replacing it would lose that page", async () => {
+    const { launch, log } = fakes();
+    let frozen = false;
+    const b = await replaceWhenFrozen(async () => {
+      const one = await launch();
+      return { ...one, newPage: async () => { if (frozen && one.pid === 1) throw noAnswer(); return one.newPage(); } };
+    }, () => undefined);
+    const page = await b.newPage();
+    frozen = true;
+    await expect(b.newPage()).rejects.toThrow("didn't answer");
+    expect(log).toEqual(["launch 1", "tab 1"]);
+    // Once that page is closed, nothing is lost.
+    await page.close();
+    await b.newPage();
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "tab 2"]);
+  });
+
+  test("closing while the fresh browser starts leaves no browser behind", async () => {
+    const { launch, log } = fakes(noAnswer());
+    let go!: () => void;
+    const gate = new Promise<void>((r) => (go = r));
+    let launches = 0;
+    const b = await replaceWhenFrozen(async () => { if (++launches === 2) await gate; return launch(); }, () => undefined);
+    const tab = b.newPage().catch((e: Error) => e.message);
+    while (launches < 2) await Bun.sleep(1);
+    const closing = b.close();
+    go();
+    await closing;
+    expect(await tab).toContain("closed");
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "close 2"]);
+  });
+
+  test("one fresh browser per command: a later freeze is reported, even when the fresh one had worked", async () => {
+    const { launch, log } = fakes(noAnswer());
+    let frozen = false;
+    const notes: string[] = [];
+    const b = await replaceWhenFrozen(async () => {
+      const one = await launch();
+      return { ...one, newPage: async () => { if (frozen && one.pid === 2) throw noAnswer(); return one.newPage(); } };
+    }, (n) => notes.push(n));
+    await (await b.newPage()).close();
+    frozen = true;
+    await expect(b.newPage()).rejects.toThrow("didn't answer");
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "tab 2"]);
+    expect(notes).toHaveLength(1);
+  });
+
+  test("a tab asked for while the fresh browser starts opens in the fresh one", async () => {
+    const { launch, log } = fakes(noAnswer());
+    let go!: () => void;
+    const gate = new Promise<void>((r) => (go = r));
+    let launches = 0;
+    const b = await replaceWhenFrozen(async () => { if (++launches === 2) await gate; return launch(); }, () => undefined);
+    const first = b.newPage();
+    while (launches < 2) await Bun.sleep(1);
+    const second = b.newPage();
+    await Bun.sleep(5);
+    go();
+    await Promise.all([first, second]);
+    expect(log).toEqual(["launch 1", "tab 1", "kill 1", "launch 2", "tab 2", "tab 2"]);
+  });
+
+  test("a browser that was closed is not replaced", async () => {
+    const { launch, log } = fakes(noAnswer());
+    const b = await replaceWhenFrozen(launch, () => undefined);
+    await b.close();
+    await expect(b.newPage()).rejects.toThrow("didn't answer");
+    expect(log).toEqual(["launch 1", "close 1", "tab 1"]);
   });
 });

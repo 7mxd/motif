@@ -430,6 +430,7 @@ export async function runShot(cwd: string, ctx: RunContext, deps: ShotDeps = def
   const all = reordered ? signInFirst(found) : found;
   const routes = all.slice(0, MAX_ROUTES);
   const notes: string[] = settingProblems.map((f) => f.message);
+  const replaced: string[] = []; // a frozen browser that was replaced: said even when the screenshots fail
   if (chosen.note) notes.push(chosen.note);
   if (statesOnly && found.length < discovery.routes.length) {
     const dropped = discovery.routes.filter((r) => !found.includes(r));
@@ -540,6 +541,10 @@ export async function runShot(cwd: string, ctx: RunContext, deps: ShotDeps = def
       captured = { routes: drawn.routes, issues: drawn.issues };
     } else {
       captured = await deps.capture({
+        onNote: (note) => {
+          replaced.push(note);
+          notes.push(note);
+        },
         browserPath: browser!.path, baseUrl: baseUrl!, routes, outDir, audit, states: states.map(({ name, script, screens }) => ({ name, script, ...(screens ? { screens } : {}) })), ...(statesOnly ? { statesOnly } : {}),
         ...(rn ? { motionWidth: RN_MOTION_SIZE.width, reactNative: true } : {}),
         ...(viewports ?? (rn ? NATIVE_VIEWPORTS : undefined) ? { viewports: viewports ?? NATIVE_VIEWPORTS } : {}), ...(variants.length > 0 ? { variants } : {}), ...(rtl ? { rtl } : {}),
@@ -547,7 +552,8 @@ export async function runShot(cwd: string, ctx: RunContext, deps: ShotDeps = def
       });
     }
   } catch (e) {
-    return usage(`Couldn't take screenshots: ${message(e)}`, { error: "capture-failed" });
+    const why = [message(e), ...replaced].join(" ");
+    return usage(`Couldn't take screenshots: ${why}`, { error: "capture-failed", message: why });
   } finally {
     await server?.stop();
     site?.stop();
@@ -692,6 +698,7 @@ export async function runShot(cwd: string, ctx: RunContext, deps: ShotDeps = def
     }
     try {
       comparisons = await deps.compare({
+        onNote: (note) => void notes.push(note),
         browserPath: browser!.path,
         pairs,
         labels: against.kind === "set" ? [against.name === "before" ? "Before" : `Before ("${against.name}")`, "Now"] : ["Mockup", "The app now"],
