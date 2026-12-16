@@ -276,6 +276,11 @@ export async function runPreview(cwd: string, ctx: RunContext, deps: PreviewDeps
       );
 
   const notes: string[] = [...compared.notes, ...[...onePalette].map(onePaletteNote)];
+  const replaced: string[] = []; // a frozen browser that was replaced: said even when the PNGs fail
+  const onNote = (note: string) => {
+    replaced.push(note);
+    notes.push(note);
+  };
   let pngs: string[] = [];
   let missingFonts: string[] = [];
   // Motif's own PNGs, known before each is written: saving them is no change to the mockups.
@@ -285,16 +290,17 @@ export async function runPreview(cwd: string, ctx: RunContext, deps: PreviewDeps
     try {
       const what = gallery ? "the 8 starting styles" : `${targets.length} ${targets.length === 1 ? "mockup" : "mockups"}`;
       ctx.progress?.(`Making PNGs of ${what}, in light and dark…`);
-      const rendered = await deps.render({ browserPath: browser.path, targets, outDir: defaultOut, onFile });
+      const rendered = await deps.render({ browserPath: browser.path, targets, outDir: defaultOut, onFile, onNote });
       pngs = rendered.files.map((p) => projectPath(cwd, p));
       missingFonts = rendered.missingFonts;
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
+      const error = e instanceof Error ? e.message : String(e);
       if (pngOnly) {
         server.stop();
+        const message = [error, ...replaced].join(" ");
         return fail(2, `Couldn't make PNGs: ${message}`, { error: "render-failed", message });
       }
-      notes.push(`Couldn't make PNGs: ${message}`);
+      notes.push(`Couldn't make PNGs: ${error}`);
     }
   } else {
     notes.push(off ? `${BROWSER_OFF}, so no PNGs were made.` : `No Chrome or Edge found, so no PNGs were made. ${INSTALL_HINT}`);
@@ -326,7 +332,7 @@ export async function runPreview(cwd: string, ctx: RunContext, deps: PreviewDeps
     if (again.length === 0) return;
     busy = true;
     try {
-      const rendered = await deps.render({ browserPath: browser.path, targets: again, outDir: defaultOut, nameAgainst: targets, onFile });
+      const rendered = await deps.render({ browserPath: browser.path, targets: again, outDir: defaultOut, nameAgainst: targets, onFile, onNote: ctx.progress });
       if (stopped) return;
       ctx.progress?.(`Updated the PNGs of ${again.map((t) => t.name).join(", ")}.`);
       if (rendered.missingFonts.length > 0) ctx.progress?.(`Shown with a fallback font: ${rendered.missingFonts.join(", ")}.`);

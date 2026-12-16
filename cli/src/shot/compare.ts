@@ -347,6 +347,8 @@ export async function renderComparisons(opts: {
   pairs: ComparePair[];
   labels: [string, string];
   measure: boolean;
+  /** Told when the browser froze and a fresh one took over (launchBrowser). */
+  onNote?: (note: string) => void;
 }): Promise<Comparison[]> {
   if (opts.pairs.length === 0) return [];
   let current = opts.pairs[0]!;
@@ -365,7 +367,7 @@ export async function renderComparisons(opts: {
   });
   const results: Comparison[] = [];
   try {
-    const browser = await launchBrowser(opts.browserPath);
+    const browser = await launchBrowser(opts.browserPath, { onNote: opts.onNote });
     try {
       const page = await browser.newPage();
       for (const [n, pair] of opts.pairs.entries()) {

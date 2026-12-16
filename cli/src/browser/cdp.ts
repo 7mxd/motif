@@ -33,7 +33,7 @@ export interface Page {
 }
 
 export interface Browser {
-  /** The browser's process id. */
+  /** The browser's process id. It changes when a frozen browser is replaced (replaceWhenFrozen). */
   readonly pid: number;
   /**
    * With isolated, the tab gets a context of its own, like a private window: nothing other tabs stored
@@ -47,6 +47,13 @@ export interface Browser {
 export class LoadTimeout extends Error {
   constructor() {
     super("The page took too long to load.");
+  }
+}
+
+/** The browser gave no answer to a call in time. */
+export class NoAnswer extends Error {
+  constructor(readonly method: string, timeoutMs: number) {
+    super(`The browser didn't answer (${method}) within ${Math.round(timeoutMs / 1000)} s. The page may be stuck in a loop.`);
   }
 }
 
@@ -312,18 +319,102 @@ export async function closeTab(send: Send, targetId: string, browserContextId?: 
   }
 }
 
+/** One running browser. */
+export interface BrowserProcess extends Browser {
+  /** Stops it at once, without asking it: a frozen browser answers nothing. */
+  kill(): Promise<void>;
+}
+
+/**
+ * A browser that is replaced when it stops answering. Chrome sometimes freezes while it opens a blank tab, before any
+ * page is in it (seen on GitHub's Macs; cause unknown), and then answers nothing more. So when a new tab gets no answer,
+ * the browser is stopped and the tab is tried once more in a fresh one. This works around the freeze; it doesn't cure
+ * it, so onNote is told each time. Not replaced: a browser that answers with an error, or one with another page open,
+ * which would be lost. And once only: if the fresh one freezes too, then or later, its error is the error.
+ */
+export async function replaceWhenFrozen(launch: () => Promise<BrowserProcess>, onNote: (note: string) => void): Promise<Browser> {
+  let current = await launch();
+  let tabs = 0; // open, or opening
+  let closed = false;
+  let mayReplace = true;
+  let replacing: Promise<void> | undefined;
+  let lost: unknown; // why there is no browser any more
+  const replace = async () => {
+    await current.kill();
+    try {
+      current = await launch();
+    } catch (e) {
+      lost = e;
+      throw e;
+    }
+  };
+  const open = async (opts?: { isolated?: boolean }): Promise<Page> => {
+    await replacing;
+    if (lost) throw lost;
+    try {
+      return await current.newPage(opts);
+    } catch (e) {
+      if (!(e instanceof NoAnswer) || !mayReplace || closed || tabs > 1) throw e;
+      mayReplace = false;
+      onNote(`The browser stopped answering while Motif opened a page (${e.method}), so Motif is trying once more in a fresh one.`);
+      replacing = replace();
+      await replacing;
+      if (closed) throw new Error("The browser was closed.");
+      return await current.newPage(opts);
+    }
+  };
+  return {
+    get pid() {
+      return current.pid;
+    },
+    async newPage(opts) {
+      tabs++;
+      let page: Page;
+      try {
+        page = await open(opts);
+      } catch (e) {
+        tabs--;
+        throw e;
+      }
+      const close = page.close;
+      let counted = true;
+      page.close = async () => {
+        if (counted) tabs--;
+        counted = false;
+        await close();
+      };
+      return page;
+    },
+    async close() {
+      closed = true;
+      await replacing?.catch(() => undefined);
+      if (!lost) await current.close();
+    },
+  };
+}
+
 export async function launchBrowser(
   executable: string,
-  opts: {
-    timeoutMs?: number;
-    callTimeoutMs?: number;
-    /**
-     * Certificates to accept though no browser trusts them, by the SHA-256 of their public key (base64): a local dev
-     * server's own. Every other certificate is checked as usual.
-     */
-    trustedKeys?: string[];
+  opts: LaunchOptions & {
+    /** Told when a frozen browser was replaced. Without it the note goes to stderr, so it is never silent. */
+    onNote?: (note: string) => void;
   } = {},
 ): Promise<Browser> {
+  const { onNote = (note: string) => console.error(note), ...launch } = opts;
+  return replaceWhenFrozen(() => launchProcess(executable, launch), onNote);
+}
+
+interface LaunchOptions {
+  timeoutMs?: number;
+  callTimeoutMs?: number;
+  /**
+   * Certificates to accept though no browser trusts them, by the SHA-256 of their public key (base64): a local dev
+   * server's own. Every other certificate is checked as usual.
+   */
+  trustedKeys?: string[];
+}
+
+async function launchProcess(executable: string, opts: LaunchOptions): Promise<BrowserProcess> {
   const args = opts.trustedKeys?.length ? [...ARGS, `--ignore-certificate-errors-spki-list=${opts.trustedKeys.join(",")}`] : ARGS;
   const timeoutMs = opts.timeoutMs ?? 45_000;
   // Every call to the browser gets an answer or an error: a page stuck in a loop must never hang Motif.
@@ -399,7 +490,7 @@ export async function launchBrowser(
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
-        reject(new Error(`The browser didn't answer (${method}) within ${Math.round(callTimeoutMs / 1000)} s. The page may be stuck in a loop.`));
+        reject(new NoAnswer(method, callTimeoutMs));
       }, callTimeoutMs);
       pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
@@ -422,8 +513,33 @@ export async function launchBrowser(
       listeners.add(listener);
     });
 
+  const exited = () => proc.exitCode !== null || proc.signalCode !== null;
+  /** Whether the browser's process ended within ms. */
+  const exitsWithin = async (ms: number) => {
+    if (exited()) return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([new Promise((r) => proc.once("exit", r)), new Promise((r) => (timer = setTimeout(r, ms)))]);
+    clearTimeout(timer);
+    return exited();
+  };
+  /** Stops the process, its helpers and its profile. A frozen browser ignores a polite stop, so it gets a forced one. */
+  const stop = async (politeMs: number) => {
+    ws.close();
+    if (!exited() && politeMs > 0) proc.kill();
+    if (!(await exitsWithin(politeMs))) {
+      killTree(proc.pid!, true);
+      // Still there: its profile stays locked, so no other browser gets it. The exit hook tries again.
+      if (!(await exitsWithin(5000))) return;
+    }
+    // Helpers the browser left stopping go too, so none writes into the profile again (Windows stops them with it).
+    if (proc.pid && process.platform !== "win32") killTree(proc.pid, true);
+    await freeProfile(profile);
+    cancelExitHook();
+  };
+
   return {
     pid: proc.pid!,
+    kill: () => stop(0),
     async newPage(opts: { isolated?: boolean } = {}): Promise<Page> {
       const { targetId, sessionId, browserContextId } = await openTab(send, opts.isolated ?? false);
       const errors: string[] = [];
@@ -544,14 +660,7 @@ export async function launchBrowser(
       } catch {
         // The browser may already be gone.
       }
-      ws.close();
-      const exited = () => proc.exitCode !== null || proc.signalCode !== null;
-      if (!exited()) proc.kill();
-      await new Promise((r) => (exited() ? r(null) : proc.once("exit", r)));
-      // Helpers the browser left stopping go too, so none writes into the profile again (Windows stops them with it).
-      if (proc.pid && process.platform !== "win32") killTree(proc.pid, true);
-      await freeProfile(profile);
-      cancelExitHook();
+      await stop(5000);
     },
   };
 }

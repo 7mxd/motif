@@ -117,8 +117,10 @@ export async function renderPngs(opts: {
   nameAgainst?: RenderTarget[];
   /** Told each PNG's path just before it's written. */
   onFile?: (path: string) => void;
+  /** Told when the browser froze and a fresh one took over (launchBrowser). */
+  onNote?: (note: string) => void;
 }): Promise<RenderResult> {
-  const browser = await launchBrowser(opts.browserPath, { timeoutMs: opts.timeoutMs });
+  const browser = await launchBrowser(opts.browserPath, { timeoutMs: opts.timeoutMs, onNote: opts.onNote });
   const written: string[] = [];
   const missing = new Set<string>();
   const fileFor = pngNamer(opts.nameAgainst ?? opts.targets, opts.outDir);
