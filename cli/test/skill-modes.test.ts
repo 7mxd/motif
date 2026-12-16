@@ -1767,6 +1767,9 @@ describe("one hue for a card's chips, a bar only when the list shares one, a ton
     expect(figures).toContain("Only a status (closed, full, late) keeps its own colour.");
     expect(figures).not.toContain("each level its own colour");
     expect(line(character, "**A schedule reads by day and time.**")).not.toContain("colour-coded chip");
+    const kinds = line(character, "**Kinds of content:**");
+    expect(kinds).toContain("A level (a pace, a difficulty) in a card's chips follows [working screens](#working-screens): a small shape filled to it, not a colour of its own.");
+    expect(kinds).not.toContain("(a pace, a category, a status)");
     for (const f of MODES) expect(`${f}: ${line(read(f), "**Item states.**").includes("Do a card's chips share one hue, a level shown by a small filled shape rather than a colour of its own?")}`).toBe(`${f}: true`);
   });
 
