@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { claimProfile, closeTab, freeProfile, launchBrowser, NoAnswer, openTab, removeProfile, removeProfileNow, replaceWhenFrozen, startFailureHint, type BrowserProcess, type Page } from "../src/browser/cdp";
@@ -254,18 +254,44 @@ describe.skipIf(!browser)("a page that loads too slowly (review of batch B)", ()
     const SRC = join(import.meta.dir, "../src").replace(/\\/g, "/");
     const dir = mkdtempSync(join(tmpdir(), "motif-goto-"));
     const file = join(dir, "run.ts");
+    // When the script reached each step, in a file: it must print nothing besides the message.
+    const steps = join(dir, "steps.txt");
+    const since = Date.now();
+    writeFileSync(steps, "");
     writeFileSync(file, `
+import { appendFileSync } from "node:fs";
 import { launchBrowser } from "${SRC}/browser/cdp";
+const step = (name) => { try { appendFileSync(${JSON.stringify(steps)}, name + ": " + (Date.now() - ${since}) + " ms\\n"); } catch {} };
+process.on("exit", () => step("exiting"));
+step("script started");
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Promise((r) => setTimeout(() => r(new Response("<p>late</p>", { headers: { "content-type": "text/html" } })), 2500)) });
 const b = await launchBrowser(${JSON.stringify(browser!.path)});
+step("browser started");
 const page = await b.newPage();
+step("tab open");
 const message = await page.goto("http://127.0.0.1:" + server.port + "/", 1000).then(() => "loaded", (e) => e.message);
 console.log(message);
+step("message printed");
 await Bun.sleep(3000);
+step("closing the browser");
 await b.close();
+step("browser closed");
 server.stop(true);
+step("script finished");
 `);
     const r = Bun.spawnSync([process.execPath, file]);
+    // Cut off by the time limit: the checks below can still pass then, so say how far the script got. "exiting" is the
+    // script's own exit on Windows; elsewhere the signal that stops it writes that line too.
+    const took = Date.now() - since;
+    let reached = "(its steps couldn't be read)\n";
+    try {
+      reached = readFileSync(steps, "utf8");
+    } catch {
+      // Only the log is lost: the checks below still decide.
+    }
+    if (r.exitCode !== 0 || took > 25_000 || !reached.includes("exiting")) {
+      console.error(`The script didn't finish in time: it ended after ${took} ms (exit code ${r.exitCode}, signal ${r.signalCode}). Its steps:\n${reached}It said:\n${r.stdout.toString().slice(0, 4000)}\n${r.stderr.toString().slice(0, 4000)}`);
+    }
     rmSync(dir, { recursive: true, force: true });
     expect(r.stdout.toString().trim()).toBe("The page took too long to load.");
     expect(r.stderr.toString()).not.toContain("took too long");
