@@ -5,7 +5,7 @@ import { launchBrowser } from "../src/browser/cdp";
 import { findBrowser } from "../src/detect/browser";
 import { CASES } from "../../tests/evals/cases";
 import type { Grade } from "../../tests/evals/grade";
-import { ownerOffContent, ownerPairs, ownerPicks, readVotes, serveOwner, sideOrder, writePage, type OwnerVote } from "../../tests/evals/page-a";
+import { GOOD_TAGS, ownerNotes, ownerOffContent, ownerPairs, ownerPicks, readNotes, readVotes, serveOwner, sideOrder, writePage, type OwnerNote, type OwnerVote } from "../../tests/evals/page-a";
 import { readPairs, type Pair } from "../../tests/evals/pairs";
 import { scoreRun } from "../../tests/evals/score-a";
 import { reportOnVote } from "../../tests/evals/judge-owner";
@@ -132,11 +132,13 @@ describe("the owner's page", () => {
     expect(ids.map((id) => sideOrder("seed-2", id))).not.toEqual(ids.map((id) => sideOrder("seed-1", id)));
   });
 
-  test("there's only the owner's page: writePage takes no mode, and the page's data carries only the pairs", () => {
+  test("there's only the owner's page: writePage takes no mode, and the page's data carries only the pairs and the fixed tag vocabulary", () => {
     const f = fixture();
     expect(writePage.length).toBe(2);
-    const data = pageData(readFileSync(writePage(f.run, f.shown), "utf8"));
-    expect(Object.keys(data)).toEqual(["pairs"]);
+    const data = pageData(readFileSync(writePage(f.run, f.shown), "utf8")) as { pairs: unknown[]; tags: string[] };
+    expect(Object.keys(data)).toEqual(["pairs", "tags"]);
+    // The tag vocabulary is the fixed "what's good" list, the same for every pair and side; it tells no side apart.
+    expect(data.tags).toEqual([...GOOD_TAGS]);
   });
 });
 
@@ -169,7 +171,7 @@ describe("serving the owner's page", () => {
       for (const r of [page, shot, votes, reveal]) expect(tells(r.text + r.headers, f.run)).toEqual([]);
       // Not a hidden pair's image, not the run's files, not a path out of the image folder.
       const hidden = f.hidden.find((p) => p.motif)!.motif!.replace("a/", "");
-      for (const path of [hidden, "a/pairs.json", "pairs.json", "run.json", "a/owner-votes.json", "img/..%2Fpairs.json", "img/../pairs.json", "img/x.png"]) {
+      for (const path of [hidden, "a/pairs.json", "pairs.json", "run.json", "a/owner-votes.json", "a/owner-notes.json", "img/..%2Fpairs.json", "img/../pairs.json", "img/x.png"]) {
         const r = await get(`${s.url}/${path}`);
         expect(r.status).toBe(404);
         expect(tells(r.text + r.headers, f.run)).toEqual([]);
@@ -484,6 +486,231 @@ describe("a side that didn't follow the content", () => {
   });
 });
 
+describe("what's good on each side (the owner's per-side notes)", () => {
+  const post = (url: string, body: unknown) =>
+    fetch(`${url}/note`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  test("GOOD_TAGS is a fixed, non-empty vocabulary that names no side, case or brief", () => {
+    expect(GOOD_TAGS.length).toBeGreaterThan(2);
+    expect(new Set(GOOD_TAGS).size).toBe(GOOD_TAGS.length);
+    expect(tells(GOOD_TAGS.join(" "))).toEqual([]);
+  });
+
+  test("a note is saved the moment it's made, keyed by the side shown (left/right), never the app", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const data = pageData((await (await fetch(`${s.url}/`)).text())).pairs;
+      const r = await post(s.url, { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0], GOOD_TAGS[1]], note: "roomy header" });
+      expect(r.status).toBe(200);
+      expect((await r.json())).toMatchObject({ saved: true });
+      expect(readNotes(f.run)).toEqual([{ pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0], GOOD_TAGS[1]], note: "roomy header" }]);
+      // Both sides of the same pair can be noted independently.
+      await post(s.url, { pairId: data[0]!.id, side: "right", tags: [GOOD_TAGS[2]], note: "" });
+      // A second note for the same pair+side replaces the first; another pair+side is added.
+      await post(s.url, { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "clean" });
+      await post(s.url, { pairId: data[1]!.id, side: "right", tags: [], note: "nice type" });
+      expect(readNotes(f.run)).toEqual([
+        { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "clean" },
+        { pairId: data[0]!.id, side: "right", tags: [GOOD_TAGS[2]], note: "" },
+        { pairId: data[1]!.id, side: "right", tags: [], note: "nice type" },
+      ]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a note with no tags and no text clears that pair+side", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const data = pageData((await (await fetch(`${s.url}/`)).text())).pairs;
+      await post(s.url, { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "x" });
+      await post(s.url, { pairId: data[0]!.id, side: "right", tags: [GOOD_TAGS[0]], note: "y" });
+      expect(readNotes(f.run)).toHaveLength(2);
+      const r = await post(s.url, { pairId: data[0]!.id, side: "left", tags: [], note: "   " });
+      expect(r.status).toBe(200);
+      expect(readNotes(f.run)).toEqual([{ pairId: data[0]!.id, side: "right", tags: [GOOD_TAGS[0]], note: "y" }]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("GET /notes reads the notes back, keyed left/right, and no response tells the sides apart", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const data = pageData((await (await fetch(`${s.url}/`)).text())).pairs;
+      await post(s.url, { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "roomy" });
+      const r = await fetch(`${s.url}/notes`);
+      const text = await r.text();
+      const headers = [...r.headers.entries()].map(([k, v]) => `${k}: ${v}`).join("\n");
+      expect(JSON.parse(text)).toEqual({ notes: [{ pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "roomy" }] });
+      expect(tells(text + headers, f.run)).toEqual([]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a note is refused for an unknown pair, an unknown side, an unknown tag, an over-long note, or a non-JSON body; nothing is written", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const id = pageData((await (await fetch(`${s.url}/`)).text())).pairs[0]!.id;
+      for (const bad of [
+        { pairId: f.hidden[1]!.id, side: "left", tags: [], note: "x" },
+        { pairId: id, side: "middle", tags: [], note: "x" },
+        { pairId: id, side: "left", tags: ["Nope"], note: "x" },
+        { pairId: id, side: "left", tags: [], note: "n".repeat(1000) },
+      ]) {
+        expect((await post(s.url, bad)).status).toBe(400);
+      }
+      expect((await fetch(`${s.url}/note`, { method: "POST", body: "not json" })).status).toBe(400);
+      expect(readNotes(f.run)).toEqual([]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("the /note endpoint answers only requests addressed to it", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const id = pageData((await (await fetch(`${s.url}/`)).text())).pairs[0]!.id;
+      const r = await fetch(`${s.url}/note`, { method: "POST", headers: { origin: "http://evil.example", "content-type": "application/json" }, body: JSON.stringify({ pairId: id, side: "left", tags: [], note: "x" }) });
+      expect(r.status).toBe(403);
+      expect(readNotes(f.run)).toEqual([]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("readNotes is empty when there's no file, and throws on one that can't be read", () => {
+    const f = fixture();
+    expect(readNotes(f.run)).toEqual([]);
+    for (const bad of ["", "[{", "{}", '[{"pairId":"x","side":"up","tags":[],"note":""}]']) {
+      writeFileSync(join(f.run, "a", "owner-notes.json"), bad);
+      expect(() => readNotes(f.run)).toThrow(/owner-notes\.json/);
+    }
+  });
+
+  test("ownerNotes maps each note's side to its app through the pair's order", () => {
+    const f = fixture();
+    // Use the page's own session to learn each shown pair's order, then note the motif side of one and the baseline side of another.
+    return (async () => {
+      const s = await serveOwner(f.run);
+      try {
+        const data = pageData((await (await fetch(`${s.url}/`)).text())).pairs;
+        const a = data[0]!, b = data[1]!;
+        const pairA = f.pairs.find((p) => p.id === a.id)!;
+        const motifSideA = `a/${a.left}` === pairA.motif ? "left" : "right";
+        const pairB = f.pairs.find((p) => p.id === b.id)!;
+        const baselineSideB = `a/${b.left}` === pairB.baseline ? "left" : "right";
+        await post(s.url, { pairId: a.id, side: motifSideA, tags: [GOOD_TAGS[0]], note: "motif good" });
+        await post(s.url, { pairId: b.id, side: baselineSideB, tags: [GOOD_TAGS[1]], note: "baseline good" });
+        const mapped = ownerNotes(f.run);
+        expect(mapped.get(a.id)).toEqual({ motif: { tags: [GOOD_TAGS[0]], note: "motif good" } });
+        expect(mapped.get(b.id)).toEqual({ baseline: { tags: [GOOD_TAGS[1]], note: "baseline good" } });
+      } finally {
+        s.stop();
+      }
+    })();
+  });
+
+  test("a note made after the answers are shown is refused (409), so only blind notes are kept", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    const vote = (id: string, pick: string) =>
+      fetch(`${s.url}/vote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pairId: id, pick }) });
+    try {
+      const data = pageData((await (await fetch(`${s.url}/`)).text())).pairs;
+      await post(s.url, { pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "before" });
+      const picks = ["left", "right", "same", "left", "right"];
+      for (let i = 0; i < data.length; i++) await vote(data[i]!.id, picks[i % picks.length]!);
+      expect((await fetch(`${s.url}/reveal`)).status).toBe(200);
+      const r = await post(s.url, { pairId: data[1]!.id, side: "left", tags: [GOOD_TAGS[1]], note: "after" });
+      expect(r.status).toBe(409);
+      // The note made before the reveal stands; the one attempted after was not written.
+      expect(readNotes(f.run)).toEqual([{ pairId: data[0]!.id, side: "left", tags: [GOOD_TAGS[0]], note: "before" }]);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a notes file gone unreadable mid-session gives a static 500 that leaks no path, and drops rather than clobbers", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const id = pageData((await (await fetch(`${s.url}/`)).text())).pairs[0]!.id;
+      writeFileSync(join(f.run, "a", "owner-notes.json"), "{ broken");
+      const gn = await fetch(`${s.url}/notes`);
+      expect(gn.status).toBe(500);
+      const pn = await post(s.url, { pairId: id, side: "left", tags: [GOOD_TAGS[0]], note: "x" });
+      expect(pn.status).toBe(500);
+      for (const r of [gn, pn]) {
+        const text = await r.text();
+        const headers = [...r.headers.entries()].map(([k, v]) => `${k}: ${v}`).join("\n");
+        expect(tells(text + headers, f.run)).toEqual([]);
+      }
+      // The broken file is left as it was, not written over with a half-note.
+      expect(readFileSync(join(f.run, "a", "owner-notes.json"), "utf8")).toBe("{ broken");
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a stored note keeps reading even when its tag is no longer in the vocabulary (names can change, old notes still open)", () => {
+    const f = fixture();
+    writeFileSync(join(f.run, "a", "owner-notes.json"), JSON.stringify([{ pairId: "p1", side: "left", tags: ["RetiredTag"], note: "still here" }]));
+    expect(readNotes(f.run)).toEqual([{ pairId: "p1", side: "left", tags: ["RetiredTag"], note: "still here" }]);
+  });
+
+  test("GET /notes gives only pairId, side, tags and note, dropping anything else stored", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const id = pageData((await (await fetch(`${s.url}/`)).text())).pairs[0]!.id;
+      writeFileSync(join(f.run, "a", "owner-notes.json"), JSON.stringify([{ pairId: id, side: "left", tags: [GOOD_TAGS[0]], note: "keep", order: "motif-left", secret: 1 }]));
+      const r = await fetch(`${s.url}/notes`);
+      expect(await r.json()).toEqual({ notes: [{ pairId: id, side: "left", tags: [GOOD_TAGS[0]], note: "keep" }] });
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("no /note or /notes response — saved, refused, forbidden or failed — tells the sides apart", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    try {
+      const id = pageData((await (await fetch(`${s.url}/`)).text())).pairs[0]!.id;
+      const ok = await post(s.url, { pairId: id, side: "left", tags: [GOOD_TAGS[0]], note: "roomy header" });
+      const bad = await post(s.url, { pairId: id, side: "nope", tags: [], note: "x" });
+      const forbidden = await fetch(`${s.url}/note`, { method: "POST", headers: { origin: "http://evil.example", "content-type": "application/json" }, body: JSON.stringify({ pairId: id, side: "left", tags: [], note: "x" }) });
+      const notes = await fetch(`${s.url}/notes`);
+      for (const r of [ok, bad, forbidden, notes]) {
+        const text = await r.text();
+        const headers = [...r.headers.entries()].map(([k, v]) => `${k}: ${v}`).join("\n");
+        expect(tells(text + headers, f.run)).toEqual([]);
+      }
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("the page carries the per-side 'what's good' area with chips and a text box, and guards the vote keys while typing", () => {
+    const f = fixture();
+    const html = readFileSync(writePage(f.run, f.shown), "utf8");
+    // A notes area per side, keyed left/right only.
+    expect(html.match(/data-good="left"/g)?.length).toBe(1);
+    expect(html.match(/data-good="right"/g)?.length).toBe(1);
+    expect(html).toContain("What's good");
+    // The number keys (1/2/3) must not cast a vote while the cursor is in a text field.
+    expect(html).toMatch(/tagName|isContentEditable/);
+    // No tell: the UI copy names no side, case or brief.
+    expect(tells(html, f.run)).toEqual([]);
+  });
+});
+
 describe("the owner's votes in Test A's score", () => {
   test("ownerPicks reads each pick through its order", () => {
     const run = tempDir("page-a-");
@@ -629,6 +856,31 @@ describe.skipIf(!browser)("the page in a browser (needs Chrome, Edge or Chromium
       await page.goto(`${s.url}/`);
       for (let i = 0; i < 400 && !(await ready()); i++) await Bun.sleep(50);
       expect(await page.evaluate<string>(`document.getElementById("count").textContent`)).toBe("4 of 5");
+      expect(page.takeErrors()).toEqual([]);
+    } finally {
+      await b.close();
+      s.stop();
+    }
+  }, 60_000);
+
+  test("typing in a note box never casts a vote or steps back", async () => {
+    const f = fixture();
+    const s = await serveOwner(f.run);
+    const b = await launchBrowser(browser!.path);
+    try {
+      const page = await b.newPage({ isolated: true });
+      await page.setViewport(1280, 800);
+      await page.goto(`${s.url}/`);
+      for (let i = 0; i < 400 && !(await page.evaluate<boolean>(`document.body.dataset.ready === "1"`)); i++) await Bun.sleep(50);
+      expect(await page.evaluate<string>(`document.getElementById("count").textContent`)).toBe("1 of 5");
+      // With the cursor in the left note box, 1/2/3 and Backspace must neither vote nor step back.
+      await page.evaluate(`document.querySelector('[data-good="left"] .good-note').focus()`);
+      for (const key of ["1", "2", "3", "Backspace"]) {
+        await page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true }))`);
+        await Bun.sleep(50);
+      }
+      expect(readVotes(f.run)).toEqual([]);
+      expect(await page.evaluate<string>(`document.getElementById("count").textContent`)).toBe("1 of 5");
       expect(page.takeErrors()).toEqual([]);
     } finally {
       await b.close();
