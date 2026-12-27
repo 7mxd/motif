@@ -35,8 +35,24 @@ export interface OwnerVote {
 /** The pick an off-content mark goes with: the other side, or "same" when both are marked. */
 const MARKED_PICK: Record<Side | "both", Side | "same"> = { left: "right", right: "left", both: "same" };
 
+/**
+ * A note on what's good on one side of a pair, kept by the side the page showed ("left"/"right"), never by which app it
+ * was: the owner's qualitative "why", read back mapped to Motif/baseline only through the pair's order. These don't
+ * affect the score; they're for seeing what wins and loses. The vocabulary is a fixed, app-neutral list of UI parts.
+ */
+export const GOOD_TAGS = ["Header", "Layout", "Density", "Cards", "Buttons", "Spacing", "Colour", "Typography", "Icons", "Content", "Other"] as const;
+const GOOD_TAG_SET: ReadonlySet<string> = new Set(GOOD_TAGS);
+export interface OwnerNote {
+  pairId: string;
+  side: Side;
+  tags: string[];
+  note: string;
+}
+
 /** The owner's votes, relative to the run folder; one per pair, written as each is made. */
 export const votesFile = "a/owner-votes.json";
+/** The owner's per-side "what's good" notes, relative to the run folder; one per pair+side, written as each is made. */
+export const notesFile = "a/owner-notes.json";
 /** The owner's session: the seed the pairs' order and sides come from, and when the answers were first shown. */
 const sessionFile = "a/owner-session.json";
 /** The owner's page, relative to the run folder. */
@@ -91,6 +107,54 @@ export function ownerOffContent(run: string): Map<string, ("motif" | "baseline")
     if (!v.offContent) continue;
     const app = (side: Side) => ((side === "left") === (v.order === "motif-left") ? "motif" : "baseline");
     m.set(v.pairId, v.offContent === "both" ? ["motif", "baseline"] : [app(v.offContent)]);
+  }
+  return m;
+}
+
+// A stored note is readable as long as its shape holds; the tag vocabulary is enforced only when a note is POSTed
+// (see /note), so renaming or retiring a tag never makes an old notes file unreadable.
+const isNote = (v: any): v is OwnerNote =>
+  typeof v?.pairId === "string" && (v.side === "left" || v.side === "right") &&
+  Array.isArray(v.tags) && v.tags.every((t: unknown) => typeof t === "string") &&
+  typeof v.note === "string";
+
+/**
+ * The owner's per-side notes so far; none before the first. Like the votes, a file that can't be read as notes is never
+ * taken as none: it throws, so nothing in it is lost or written over.
+ */
+export function readNotes(run: string): OwnerNote[] {
+  const file = join(run, notesFile);
+  if (!existsSync(file)) return [];
+  let notes: unknown;
+  try {
+    notes = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    notes = e;
+  }
+  if (Array.isArray(notes) && notes.every(isNote)) return notes;
+  const why = notes instanceof Error ? notes.message : "it isn't a list of notes";
+  throw new Error(
+    `The owner's notes in ${file} can't be read (${why}). Mend the file, or move it aside; nothing will be written to it until then.`,
+  );
+}
+
+/**
+ * Each pair's notes mapped to the app they're about (Motif or baseline), read through the pair's order from the session
+ * seed. The side the owner wrote on ("left"/"right") never leaves this function; what comes back is keyed by app.
+ */
+export function ownerNotes(run: string): Map<string, { motif?: { tags: string[]; note: string }; baseline?: { tags: string[]; note: string } }> {
+  const sess = join(run, sessionFile);
+  if (!existsSync(sess))
+    throw new Error(
+      `The owner's session ${sess} is gone, so each note's side can't be tied to its app. Read the notes only with the session that was live when they were made.`,
+    );
+  const seed = session(run).seed;
+  const m = new Map<string, { motif?: { tags: string[]; note: string }; baseline?: { tags: string[]; note: string } }>();
+  for (const n of readNotes(run)) {
+    const app = (n.side === "left") === (sideOrder(seed, n.pairId) === "motif-left") ? "motif" : "baseline";
+    const entry = m.get(n.pairId) ?? {};
+    entry[app] = { tags: n.tags, note: n.note };
+    m.set(n.pairId, entry);
   }
   return m;
 }
@@ -183,6 +247,7 @@ export function writePage(run: string, pairs: Pair[], contentOf: ContentOf | und
     pairs: shown.map((s) => ({
       id: s.pair.id, title: `${briefTitle(s.pair.brief)} — ${screenTitle(s.pair.screen)}`, size: s.pair.size, device: sizeName(s.pair.size), left: s.left, right: s.right, content: s.content,
     })),
+    tags: [...GOOD_TAGS],
   };
   const html = readFileSync(TEMPLATE, "utf8")
     .replace("/*{{style}}*/", () => pageStyle())
@@ -252,8 +317,9 @@ export async function serveOwner(
 ): Promise<{ url: string; stop(): void }> {
   const state = currentState(run);
   const pairs = ownerPairs(state, run);
-  // A votes file that can't be read stops the server here, before a vote could be written over it.
+  // A votes or notes file that can't be read stops the server here, before anything could be written over it.
   readVotes(run);
+  readNotes(run);
   const html = readFileSync(writePage(run, pairs));
   const shown = arrange(session(run).seed, pairs);
   const byId = new Map(shown.map((s) => [s.pair.id, s]));
@@ -296,6 +362,56 @@ export async function serveOwner(
         return json({
           votes: readVotes(run).filter((v) => byId.has(v.pairId)).map((v) => ({ pairId: v.pairId, pick: v.pick, ...(v.offContent ? { offContent: v.offContent } : {}) })), final: Boolean(session(run).revealed), waiting: waiting(),
         });
+      }
+      if (req.method === "GET" && path === "/notes") {
+        // Kept by the side shown (left/right), never by app: the page reads its own notes back on a reload.
+        // A file gone unreadable mid-session gives a static 500 (no path), so no run path leaks through a thrown error.
+        let notes: OwnerNote[];
+        try {
+          notes = readNotes(run);
+        } catch {
+          return json({ error: "The notes can't be read just now." }, 500);
+        }
+        return json({ notes: notes.filter((n) => byId.has(n.pairId)).map((n) => ({ pairId: n.pairId, side: n.side, tags: n.tags, note: n.note })) });
+      }
+      if (req.method === "POST" && path === "/note") {
+        const origin = req.headers.get("origin");
+        if (origin !== null && origin !== `http://${host}`) return new Response("Forbidden", { status: 403 });
+        let body: any;
+        try {
+          const text = await req.text();
+          if (text.length > 4096) throw new Error("too long");
+          body = JSON.parse(text);
+        } catch {
+          return json({ error: "That isn't a note." }, 400);
+        }
+        const sn = typeof body?.pairId === "string" ? byId.get(body.pairId) : undefined;
+        if (!sn) return json({ error: "There's no such pair here." }, 400);
+        if (body.side !== "left" && body.side !== "right") return json({ error: 'A note is for the "left" or "right" side.' }, 400);
+        if (!Array.isArray(body.tags) || !body.tags.every((t: unknown) => typeof t === "string" && GOOD_TAG_SET.has(t))) {
+          return json({ error: "A note's tags must be from the fixed list." }, 400);
+        }
+        if (typeof body.note !== "string" || body.note.length > 280) return json({ error: "A note's text is at most 280 characters." }, 400);
+        // Once the answers are shown the owner knows the sides, so a note made after can't count as blind: it's refused,
+        // and the notes made before stand (parity with /vote and /unmark).
+        if (session(run).revealed) return json({ error: "The answers have been shown, so the notes made before stand." }, 409);
+        const note = body.note.trim();
+        const tags = [...new Set(body.tags as string[])];
+        // One note per pair+side: this replaces any earlier one in place (so order holds); an empty note clears it.
+        // A file gone unreadable gives a static 500 (no path), so this note is dropped rather than leaking the run path.
+        let notes: OwnerNote[];
+        try {
+          notes = readNotes(run);
+        } catch {
+          return json({ error: "The notes can't be read just now, so this one wasn't saved." }, 500);
+        }
+        const at = notes.findIndex((n) => n.pairId === sn.pair.id && n.side === body.side);
+        const keep = tags.length > 0 || note.length > 0;
+        const entry: OwnerNote = { pairId: sn.pair.id, side: body.side, tags, note };
+        if (at >= 0) keep ? (notes[at] = entry) : notes.splice(at, 1);
+        else if (keep) notes.push(entry);
+        writeJson(join(run, notesFile), notes);
+        return json({ saved: true });
       }
       if (req.method === "POST" && path === "/vote") {
         const origin = req.headers.get("origin");

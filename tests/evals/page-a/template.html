@@ -74,6 +74,13 @@
   .off-btn:disabled { opacity: 0.6; }
   .content-fold { flex: none; padding-top: var(--k-space-3); color: var(--k-color-text-secondary); font: var(--k-font-label-weight) var(--k-font-label-size) / 1.5 var(--k-font-label-family); }
   .content-fold summary { padding: var(--k-space-3) 0; cursor: pointer; }
+  .good { flex: none; display: flex; flex-direction: column; gap: var(--k-space-2); padding-top: var(--k-space-3); margin-top: var(--k-space-2); border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+  .good-label { color: var(--k-color-text-secondary); font: var(--k-font-label-weight) var(--k-font-label-size) / 1.4 var(--k-font-label-family); }
+  .good-tags { display: flex; flex-wrap: wrap; gap: var(--k-space-2); }
+  .good-chip { min-height: 32px; padding: var(--k-space-2) var(--k-space-3); font-size: var(--k-font-label-size); }
+  .good-chip[aria-pressed="true"] { background: var(--k-color-text); color: var(--k-color-surface, #fff); border-color: var(--k-color-text); }
+  .good-note { width: 100%; box-sizing: border-box; min-height: 40px; padding: var(--k-space-2) var(--k-space-3); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+  .good-note::placeholder { color: var(--k-color-text-secondary); opacity: 0.8; }
   #content-text { max-height: 30vh; overflow: auto; white-space: pre-wrap; }
   #final { margin: 0; padding: 0 0 var(--k-space-3); color: var(--k-color-text-secondary); text-align: center; font: var(--k-font-label-weight) var(--k-font-label-size) / 1.4 var(--k-font-label-family); }
 
@@ -148,11 +155,21 @@
         <figcaption class="side-name"><kbd>1</kbd> Left <button class="mk-btn mk-ghost zoom-btn" type="button" data-zoom="left">Zoom</button></figcaption>
         <div class="frame"><div class="scroller"></div></div>
         <button class="mk-btn mk-ghost off-btn" type="button" data-off="left" aria-pressed="false">Didn't follow the content</button>
+        <div class="good" data-good="left">
+          <span class="good-label">What's good on the left?</span>
+          <div class="good-tags" role="group" aria-label="What's good on the left"></div>
+          <input class="good-note" type="text" maxlength="280" autocomplete="off" aria-label="What's good on the left, in your words" placeholder="In your words (optional)">
+        </div>
       </figure>
       <figure class="side" id="side-right">
         <figcaption class="side-name"><kbd>2</kbd> Right <button class="mk-btn mk-ghost zoom-btn" type="button" data-zoom="right">Zoom</button></figcaption>
         <div class="frame"><div class="scroller"></div></div>
         <button class="mk-btn mk-ghost off-btn" type="button" data-off="right" aria-pressed="false">Didn't follow the content</button>
+        <div class="good" data-good="right">
+          <span class="good-label">What's good on the right?</span>
+          <div class="good-tags" role="group" aria-label="What's good on the right"></div>
+          <input class="good-note" type="text" maxlength="280" autocomplete="off" aria-label="What's good on the right, in your words" placeholder="In your words (optional)">
+        </div>
       </figure>
     </div>
     <details class="content-fold" id="content-fold" hidden>
@@ -203,6 +220,9 @@
   const votes = new Map();
   /** A side that didn't follow the content, per pair: "left", "right" or "both". The marked side loses. */
   const marks = new Map();
+  /** The owner's "what's good" notes, keyed `${pairId}|${side}` → { tags, note }. Saved to the server as they're made; never affect the score. */
+  const noteState = new Map();
+  const noteKey = (id, side) => `${id}|${side}`;
   const MARKED_PICK = { left: "right", right: "left", both: "same" };
   let at = 0;
   let busy = false;
@@ -241,6 +261,9 @@
   }
 
   function render() {
+    // Leaving a pair: save whatever its note box was typing before the screen moves on (keystrokes aren't lost).
+    flushNote("left");
+    flushNote("right");
     progress();
     $("note").textContent = "";
     if (at >= items.length) {
@@ -267,6 +290,8 @@
     $("content-fold").hidden = !item.content;
     $("content-text").textContent = item.content || "";
     lockChoices();
+    updateGood("left");
+    updateGood("right");
     document.querySelector(".pair").classList.toggle("narrow", item.size < 600);
     for (const name of ["left", "right"]) {
       const s = sides[name];
@@ -529,6 +554,106 @@
     $("count").textContent = `${items.length} of ${items.length}`;
   }
 
+  // The per-side "what's good" areas: chips built once from the fixed tag list, plus a free-text box.
+  const good = {};
+  const noteTimer = { left: 0, right: 0 };
+  // The pair each side's box is typing about, so a debounced or blurred save lands on that pair even once the page has
+  // moved on, and a new pair's keystrokes never flush under the previous pair's id.
+  const notePending = { left: null, right: null };
+  // One save in flight per pair+side; if its state changes while a save is out, re-send once it returns, so the POSTs
+  // for a row can't land out of order.
+  const noteSaving = new Map();
+  const noteDirty = new Map();
+  for (const name of ["left", "right"]) {
+    const wrap = document.querySelector(`[data-good="${name}"]`);
+    const tagsEl = wrap.querySelector(".good-tags");
+    const input = wrap.querySelector(".good-note");
+    const chips = new Map();
+    for (const tag of data.tags || []) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mk-btn mk-ghost good-chip";
+      b.textContent = tag;
+      b.dataset.tag = tag;
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => toggleTag(name, tag));
+      tagsEl.append(b);
+      chips.set(tag, b);
+    }
+    input.addEventListener("input", () => onNoteInput(name));
+    input.addEventListener("blur", () => flushNote(name));
+    good[name] = { input, chips };
+  }
+
+  function toggleTag(side, tag) {
+    const item = items[at];
+    if (!item || final) return;
+    const k = noteKey(item.id, side);
+    const v = noteState.get(k) || { tags: [], note: "" };
+    const i = v.tags.indexOf(tag);
+    if (i >= 0) v.tags.splice(i, 1);
+    else v.tags.push(tag);
+    noteState.set(k, v);
+    updateGood(side);
+    saveNote(item.id, side);
+  }
+
+  function onNoteInput(side) {
+    const item = items[at];
+    if (!item) return;
+    // If the box was last typing about another pair, save that one first, so its text isn't lost under this pair's id.
+    if (notePending[side] && notePending[side] !== item.id) flushNote(side);
+    const k = noteKey(item.id, side);
+    const v = noteState.get(k) || { tags: [], note: "" };
+    v.note = good[side].input.value;
+    noteState.set(k, v);
+    notePending[side] = item.id;
+    clearTimeout(noteTimer[side]);
+    noteTimer[side] = setTimeout(() => flushNote(side), 500);
+  }
+
+  /** Saves whatever the box typed, under the pair it was typed about (not the pair now on screen). */
+  function flushNote(side) {
+    clearTimeout(noteTimer[side]);
+    const id = notePending[side];
+    notePending[side] = null;
+    if (id) saveNote(id, side);
+  }
+
+  /** Reflects the current pair's saved tags and text onto one side's chips and box, and locks them once final. */
+  function updateGood(side) {
+    const item = items[at];
+    const g = good[side];
+    const v = (item && noteState.get(noteKey(item.id, side))) || { tags: [], note: "" };
+    for (const [tag, b] of g.chips) { b.setAttribute("aria-pressed", String(v.tags.includes(tag))); b.disabled = final; }
+    g.input.disabled = final;
+    // Overwrite the box for a new pair even while it's focused; keep what's typed only while it's about this pair.
+    const samePair = g.input.dataset.pair === (item ? item.id : "");
+    if (!(samePair && document.activeElement === g.input)) g.input.value = v.note;
+    g.input.dataset.pair = item ? item.id : "";
+  }
+
+  /** Posts a side's note; one request in flight per pair+side, re-sent if state changed, so saves land in order. */
+  async function saveNote(id, side) {
+    const key = noteKey(id, side);
+    noteDirty.set(key, true);
+    if (noteSaving.get(key)) return;
+    noteSaving.set(key, true);
+    const trouble = "A note wasn't saved to the server; it's kept only on this screen.";
+    try {
+      while (noteDirty.get(key)) {
+        noteDirty.set(key, false);
+        const v = noteState.get(key) || { tags: [], note: "" };
+        const r = await fetch("note", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pairId: id, side, tags: v.tags, note: v.note }) });
+        if (!r.ok) $("note").textContent = trouble;
+      }
+    } catch {
+      $("note").textContent = trouble;
+    } finally {
+      noteSaving.set(key, false);
+    }
+  }
+
   for (const b of document.querySelectorAll(".choice")) b.addEventListener("click", () => vote(b.dataset.pick));
   for (const b of document.querySelectorAll(".off-btn")) b.addEventListener("click", () => markOff(b.dataset.off));
   $("back").addEventListener("click", back);
@@ -539,6 +664,9 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Typing in a note box or any field must not cast a vote or step back.
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     if (!$("zoom").hidden) {
       if (e.key === "Escape") { e.preventDefault(); unzoom(); }
       return;
@@ -572,6 +700,15 @@
     at = firstOpen(0);
     render();
     document.body.dataset.ready = "1";
+    // Notes load on their own, so a slow notes request never holds voting back; they fill in on arrival.
+    fetch("notes")
+      .then((rn) => rn.json())
+      .then((jn) => {
+        for (const n of jn.notes || []) noteState.set(noteKey(n.pairId, n.side), { tags: Array.isArray(n.tags) ? n.tags.slice() : [], note: typeof n.note === "string" ? n.note : "" });
+        updateGood("left");
+        updateGood("right");
+      })
+      .catch(() => { /* notes are best-effort; voting works without them */ });
   })();
 })();
 </script>
